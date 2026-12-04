@@ -1,13 +1,13 @@
 // Send Web Push alerts for streams that reach moderate/high risk within 24h.
 // Env: PUSH_API, PUSH_ADMIN_TOKEN, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, SITE_URL
 import { readFile } from 'node:fs/promises';
-import webpush from 'web-push';
 
 const { PUSH_API, PUSH_ADMIN_TOKEN, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, SITE_URL = '' } = process.env;
 if (!PUSH_API || !PUSH_ADMIN_TOKEN || !VAPID_PRIVATE_KEY) {
   console.log('push not configured, skipping');
   process.exit(0);
 }
+const webpush = await import('web-push');
 webpush.setVapidDetails('https://github.com/harelrynar/flood-forecast-israel', VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
 const auth = { Authorization: `Bearer ${PUSH_ADMIN_TOKEN}` };
 const api = async (path, init = {}) => {
