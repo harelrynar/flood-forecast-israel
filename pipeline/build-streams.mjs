@@ -1,7 +1,7 @@
 // Build the stream network from OpenStreetMap (Overpass API).
 // Output: data/streams.geojson  (committed; rebuild occasionally)
 // Usage: node pipeline/build-streams.mjs [--min-km 4]
-import { writeFile } from 'node:fs/promises';
+import { writeFile, mkdir } from 'node:fs/promises';
 import { connectedGroups, lineLengthKm, samplePoints, simplify, cellId, round4 } from './lib/geo.mjs';
 import { climateZone, dominantZone } from './lib/risk.mjs';
 
@@ -91,6 +91,7 @@ for (const [he, { en, ways }] of byName) {
 }
 features.sort((a, b) => b.properties.km - a.properties.km);
 features.forEach((f, i) => (f.id = i));
+await mkdir('data', { recursive: true });
 await writeFile('data/streams.geojson', JSON.stringify({ type: 'FeatureCollection', features }));
 const cells = new Set(features.flatMap((f) => f.properties.cells));
 console.log(`streams: ${features.length}, forecast cells: ${cells.size}`);
