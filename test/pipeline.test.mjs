@@ -67,5 +67,6 @@ test('update pipeline produces forecast with radar-driven high confidence', asyn
   const alerts = JSON.parse(await readFile(join(dir, 'public/data/alerts.json'), 'utf8'));
   assert.deepEqual(alerts.alerts.map((a) => a.sid), ['wet']);
   const cache = JSON.parse(await readFile(join(dir, '.cache/ensemble.json'), 'utf8'));
-  assert.ok(cache.cells['315_353']);
+  assert.ok(cache.cells['157_176']);
+  assert.equal(cache.outlook.length, 6);
 });

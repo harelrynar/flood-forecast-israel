@@ -128,6 +128,7 @@ function renderRisks() {
 }
 
 function renderOutlook() {
+  $('outlook').hidden = !fc.outlook?.length;
   const days = fc.outlook[0]?.days ?? [];
   const cell = (mm: number, pop: number, i: number) => {
     const a = Math.min(1, mm / 30);
@@ -306,7 +307,8 @@ $('search').addEventListener('change', (e) => {
 function renderMeta() {
   const banner = $('banner');
   banner.hidden = true;
-  if (fc.demo) { banner.textContent = `⚠ ${t('demo')}`; banner.hidden = false; }
+  if (fc.unavailable) { banner.textContent = `⚠ ${t('unavailable')}`; banner.hidden = false; }
+  else if (fc.demo) { banner.textContent = `⚠ ${t('demo')}`; banner.hidden = false; }
   else if (fc.stale || Date.now() - Date.parse(fc.generated) > 3 * 3600e3) { banner.textContent = `⚠ ${t('stale')}`; banner.hidden = false; }
   document.body.classList.toggle('has-banner', !banner.hidden);
   $('updated').textContent = `${t('updated')}: ${fmtTime(new Date(fc.generated))}`;

@@ -60,8 +60,11 @@ for (const el of data.elements) {
   entry.ways.push(coords);
 }
 
+// Perennial rivers do not behave like flash-flood wadis; leave them out.
+const EXCLUDE = new Set(['נהר הירדן', 'הירדן', 'נהר הירמוך', 'הירמוך']);
 const features = [];
 for (const [he, { en, ways }] of byName) {
+  if (EXCLUDE.has(he)) continue;
   for (const group of connectedGroups(ways)) {
     const lengthKm = group.reduce((s, w) => s + lineLengthKm(w), 0);
     if (lengthKm < MIN_KM) continue;

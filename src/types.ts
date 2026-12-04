@@ -8,6 +8,6 @@ export interface StreamForecast {
 export interface Forecast {
   generated: string; start: string; hours: number; models: string; sources: string[];
   outlook: OutlookRegion[]; streams: Record<string, StreamForecast>;
-  stale?: boolean; demo?: boolean; radarTime?: string | null;
+  stale?: boolean; demo?: boolean; unavailable?: boolean; radarTime?: string | null;
 }
 export interface StreamProps { sid: string; he: string; en: string; km: number; zone: 'arid' | 'semiarid' | 'mediterranean' }

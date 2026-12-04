@@ -2,7 +2,7 @@
 // write public/data/{streams.geojson,forecast.json,alerts.json}.
 // Env: IMS_TOKEN (optional), ENSEMBLE_MODELS (default icon_seamless),
 //      SITE_URL (optional, used as fallback when upstream APIs fail),
-//      ENSEMBLE_MAX_AGE_H (default 3: reuse cached ensemble runs younger than this),
+//      ENSEMBLE_MAX_AGE_H (default 6: reuse cached ensemble runs younger than this),
 //      OPEN_METEO_API_KEY (optional, for the commercial endpoint)
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { cellCenter, haversineKm } from './lib/geo.mjs';
@@ -58,23 +58,41 @@ function nowHourUtc() {
 }
 
 const CACHE = '.cache/ensemble.json';
-const MAX_AGE_H = Number(process.env.ENSEMBLE_MAX_AGE_H || 3);
+const MAX_AGE_H = Number(process.env.ENSEMBLE_MAX_AGE_H || 6);
+const STALE_OK_H = 30; // on API failure, a cached run up to this old still covers 72h
+
+// The ensemble is fetched on a coarser 0.2° grid (about the models' own
+// resolution) to stay far inside Open-Meteo's free daily quota; radar uses 0.1°.
+const coarse = (id) => id.split('_').map((n) => Math.floor(Number(n) / 2)).join('_');
+const coarseCenter = (id) => id.split('_').map((n) => Math.round((Number(n) * 0.2 + 0.1) * 1e4) / 1e4);
 
 /** Raw hourly ensemble precipitation per cell, cached between runs
  *  (models update every 6h; this keeps us well inside free API limits). */
 async function rawEnsemble(cellIds) {
+  let cached = null;
   if (existsSync(CACHE)) {
     const c = JSON.parse(await readFile(CACHE, 'utf8'));
-    const fresh = (Date.now() - Date.parse(c.fetchedAt)) / 3600e3 < MAX_AGE_H;
-    if (fresh && c.models === MODELS && cellIds.every((id) => c.cells[id])) {
-      console.log(`using cached ensemble from ${c.fetchedAt}`);
-      return c;
+    const ageH = (Date.now() - Date.parse(c.fetchedAt)) / 3600e3;
+    if (c.models === MODELS && c.outlook && cellIds.every((id) => c.cells[id])) {
+      if (ageH < MAX_AGE_H) { console.log(`using cached ensemble from ${c.fetchedAt}`); return c; }
+      if (ageH < STALE_OK_H) cached = c;
     }
   }
+  try {
+    return await fetchRawEnsemble(cellIds);
+  } catch (e) {
+    if (!cached) throw e;
+    console.warn(`ensemble fetch failed (${String(e).slice(0, 120)}); using cache from ${cached.fetchedAt}`);
+    return cached;
+  }
+}
+
+async function fetchRawEnsemble(cellIds) {
+  const outlook = await fetchOutlook();
   const cells = {};
   for (let b = 0; b < cellIds.length; b += 50) {
     const batch = cellIds.slice(b, b + 50);
-    const pts = batch.map(cellCenter);
+    const pts = batch.map(coarseCenter);
     const url = withKey(`${ENS_URL}?latitude=${pts.map((p) => p[0]).join(',')}&longitude=${pts.map((p) => p[1]).join(',')}` +
       `&hourly=precipitation&models=${MODELS}&past_days=3&forecast_days=5&timezone=GMT`);
     let res = await getJson(url);
@@ -86,7 +104,7 @@ async function rawEnsemble(cellIds) {
     });
     await sleep(500);
   }
-  const c = { fetchedAt: new Date().toISOString(), models: MODELS, cells };
+  const c = { fetchedAt: new Date().toISOString(), models: MODELS, cells, outlook };
   await mkdir('.cache', { recursive: true });
   await writeFile(CACHE, JSON.stringify(c));
   console.log(`fetched ensemble for ${cellIds.length} cells`);
@@ -161,9 +179,16 @@ function radarForStream(radar, cells) {
 
 async function fallback(reason) {
   console.error('Upstream failure:', reason);
-  if (!process.env.SITE_URL) throw reason;
-  const base = process.env.SITE_URL.replace(/\/$/, '');
-  const prev = await getJson(`${base}/data/forecast.json`);
+  let prev = null;
+  if (process.env.SITE_URL) {
+    const base = process.env.SITE_URL.replace(/\/$/, '');
+    prev = await getJson(`${base}/data/forecast.json`, 1).catch(() => null);
+  }
+  if (!prev) {
+    // Nothing to fall back on: publish the map without a forecast.
+    const start = nowHourUtc().toISOString();
+    prev = { generated: new Date().toISOString(), start, hours: HOURS, models: MODELS, sources: [], outlook: [], streams: {}, unavailable: true };
+  }
   prev.stale = true;
   prev.staleReason = String(reason).slice(0, 200);
   await writeFile(`${OUT}/forecast.json`, JSON.stringify(prev));
@@ -188,13 +213,15 @@ async function main() {
 
   const start = nowHourUtc();
   const cellIds = [...new Set(streams.features.flatMap((f) => f.properties.cells))];
-  let ens, outlook;
+  const coarseIds = [...new Set(cellIds.map(coarse))];
+  let ens, outlook, ensembleTime;
   try {
-    const [raw, ol] = await Promise.all([rawEnsemble(cellIds), fetchOutlook()]);
+    const raw = await rawEnsemble(coarseIds);
     ens = sliceEnsemble(raw, start);
-    outlook = ol;
+    outlook = raw.outlook;
+    ensembleTime = raw.fetchedAt;
   } catch (e) {
-    return fallback(e);
+    return fallback(e, pub);
   }
 
   let stations = [];
@@ -218,7 +245,7 @@ async function main() {
   const alerts = [];
   for (const f of streams.features) {
     const { sid, cells, zone, km, he, en } = f.properties;
-    const cellData = cells.map((c) => ens.get(c)).filter((d) => d && d.members.length);
+    const cellData = [...new Set(cells.map(coarse))].map((c) => ens.get(c)).filter((d) => d && d.members.length);
     if (!cellData.length) continue;
     const nMembers = Math.min(...cellData.map((d) => d.members.length));
     const members = [];
@@ -253,7 +280,7 @@ async function main() {
   const generated = new Date().toISOString();
   await writeFile(`${OUT}/forecast.json`, JSON.stringify({
     generated, start: start.toISOString(), hours: HOURS, models: MODELS, sources, outlook, streams: result,
-    radarTime: radar?.time ?? null,
+    radarTime: radar?.time ?? null, ensembleTime,
   }));
   await writeFile(`${OUT}/alerts.json`, JSON.stringify({ generated, alerts }));
   console.log(`streams evaluated: ${Object.keys(result).length}, alerts(24h, >=moderate): ${alerts.length}`);
