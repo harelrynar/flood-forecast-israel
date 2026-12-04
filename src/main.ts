@@ -34,7 +34,11 @@ const map = new maplibregl.Map({
   center: [35.0, 31.35], zoom: 6.6, minZoom: 5.5, maxZoom: 15,
   maxBounds: [[32.5, 28.8], [37.5, 34.2]],
   attributionControl: { compact: true },
+  maxPitch: 0, pitchWithRotate: false, dragRotate: false, touchPitch: false,
 });
+// Pan and zoom only: no rotation or tilt.
+map.touchZoomRotate.disableRotation();
+map.keyboard.disableRotation();
 // If the basemap is unreachable, fall back to a plain background so the
 // stream layers still work.
 const BLANK: maplibregl.StyleSpecification = { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#eef2f5' } }],
@@ -45,7 +49,7 @@ const fallbackStyle = () => { if (!styleOk) { styleOk = true; map.setStyle(BLANK
 const styleTimer = setTimeout(fallbackStyle, 25000);
 map.once('style.load', () => { styleOk = true; clearTimeout(styleTimer); });
 map.on('error', (e) => { if (!styleOk && /styles\//.test(String((e.error as Error)?.message))) fallbackStyle(); });
-const ctrlPos = getLang() === 'he' ? 'bottom-left' : 'bottom-right';
+const ctrlPos = 'bottom-right';
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), ctrlPos);
 map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: false } }), ctrlPos);
 
@@ -450,7 +454,10 @@ function applyBasemap() {
   map.setPaintProperty('streams-label', 'text-color', satellite ? '#ffffff' : '#0f3d5e');
   map.setPaintProperty('streams-label', 'text-halo-color', satellite ? '#000000' : '#ffffff');
   const btn = $('btn-basemap');
-  btn.textContent = satellite ? `🗺 ${t('mapView')}` : `🛰 ${t('satView')}`;
+  // The button previews the *other* basemap, like most map apps.
+  btn.className = `basemap-btn ${satellite ? 'to-map' : 'to-sat'}`;
+  btn.innerHTML = `<span>${satellite ? t('mapView') : t('satView')}</span>`;
+  btn.title = btn.textContent || '';
 }
 $('btn-basemap').addEventListener('click', () => {
   satellite = !satellite;
