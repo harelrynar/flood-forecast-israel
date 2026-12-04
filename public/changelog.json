@@ -1,0 +1,14 @@
+[
+  {
+    "version": "1.1.0",
+    "date": "2026-12-04",
+    "he": ["מעבר בין מפה לתצלום אוויר", "רשימת נחלים בסיכון שנפתחת ונסגרת בנגיעה", "נקודות שמורות לנחלים ולכל מקום על המפה", "חיפוש נחל גדול ומהיר יותר", "כרטיס נחל בחצי מסך בטלפון", "שליחת משוב מתוך האפליקציה"],
+    "en": ["Switch between map and satellite view", "Tap-to-open list of streams at risk", "Saved places for streams and any map point", "Bigger, faster stream search", "Half-screen stream card on phones", "Send feedback from the app"]
+  },
+  {
+    "version": "1.0.0",
+    "date": "2026-12-04",
+    "he": ["גרסה ראשונה"],
+    "en": ["First release"]
+  }
+]

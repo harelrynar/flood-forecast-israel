@@ -43,6 +43,37 @@ export default {
       await env.SUBS.delete(await keyFor(b.subscription.endpoint));
       return json(req, { ok: true });
     }
+    if (pathname === '/feedback' && req.method === 'POST') {
+      const b = await req.json().catch(() => null);
+      const text = typeof b?.text === 'string' ? b.text.trim().slice(0, 2000) : '';
+      if (!text) return json(req, { error: 'empty' }, 400);
+      // Naive abuse guard: at most 5 messages per IP per hour.
+      const ip = req.headers.get('CF-Connecting-IP') || 'x';
+      const rk = `rl:${ip}:${Math.floor(Date.now() / 3600e3)}`;
+      const n = Number((await env.SUBS.get(rk)) || 0);
+      if (n >= 5) return json(req, { error: 'rate limited' }, 429);
+      await env.SUBS.put(rk, String(n + 1), { expirationTtl: 3700 });
+      const rec = { at: new Date().toISOString(), text, contact: String(b.contact || '').slice(0, 120), lang: b.lang, version: b.version, stream: b.stream || null, ua: String(b.ua || '').slice(0, 200) };
+      await env.SUBS.put(`fb:${Date.now()}:${Math.random().toString(36).slice(2, 6)}`, JSON.stringify(rec));
+      return json(req, { ok: true });
+    }
+    // Owner's inbox: open /inbox?token=ADMIN_TOKEN in a browser.
+    if (pathname === '/inbox' && new URL(req.url).searchParams.get('token') === env.ADMIN_TOKEN) {
+      const items = [];
+      let cursor;
+      do {
+        const page = await env.SUBS.list({ prefix: 'fb:', cursor });
+        for (const k of page.keys) { const v = await env.SUBS.get(k.name, 'json'); if (v) items.push(v); }
+        cursor = page.list_complete ? undefined : page.cursor;
+      } while (cursor);
+      items.sort((a, b) => b.at.localeCompare(a.at));
+      const esc = (x) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+      const html = `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>משובים</title>
+        <body dir=rtl style="font-family:system-ui;max-width:720px;margin:auto;padding:16px"><h1>משובים (${items.length})</h1>` +
+        items.map((i) => `<div style="border:1px solid #ddd;border-radius:12px;padding:12px;margin:10px 0"><div style="color:#666;font-size:13px">${esc(new Date(i.at).toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem' }))} · v${esc(i.version)} · ${esc(i.lang)}${i.stream ? ' · נחל ' + esc(i.stream) : ''}</div>
+          <p style="white-space:pre-wrap">${esc(i.text)}</p>${i.contact ? `<div>📮 ${esc(i.contact)}</div>` : ''}</div>`).join('');
+      return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+    }
     if (!admin) return json(req, { error: 'not found' }, 404);
 
     if (pathname === '/subscriptions' && req.method === 'GET') {

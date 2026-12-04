@@ -34,7 +34,19 @@
     <ul id="search-results" class="search-results" hidden></ul>
   </div>
 
+  <div class="map-tools">
+    <button id="risks" class="risks-chip"></button>
+    <button id="btn-basemap" class="tool-btn"></button>
+  </div>
+
   <div id="toast" class="toast" hidden></div>
+  <div id="update" class="update" hidden></div>
+  <div id="install" class="install" hidden>
+    <img src="./icons/icon-192.png" alt="" width="40" height="40" />
+    <div class="txt"><strong data-i18n="installTitle"></strong><div id="install-text" class="small"></div></div>
+    <button id="install-go" class="primary" data-i18n="install"></button>
+    <button id="install-close" class="x" aria-label="close">×</button>
+  </div>
 
 
   <footer class="timebar">
@@ -48,7 +60,6 @@
   </footer>
 
   <section id="card" class="card" hidden aria-live="polite"></section>
-  <aside id="risks" class="risks"></aside>
   <details class="legend" id="legend">
     <summary data-i18n="legend"></summary>
     <div class="row"><i class="sw l3"></i><span data-i18n="level3"></span></div>
@@ -68,7 +79,24 @@
     <p class="small" data-i18n="method"></p>
     <p class="small" data-i18n="sources"></p>
     <p class="small" id="updated"></p>
+    <div class="menu">
+      <button id="menu-feedback" class="secondary">💬 <span data-i18n="feedback"></span></button>
+      <button id="menu-install" class="secondary">📲 <span data-i18n="install"></span></button>
+    </div>
     <form method="dialog"><button class="primary" data-i18n="understood"></button></form>
+  </dialog>
+
+  <dialog id="dlg-feedback" class="dlg">
+    <h2 data-i18n="feedback"></h2>
+    <form id="fb-form" class="fb-form">
+      <textarea id="fb-text" rows="5" maxlength="2000" required data-i18n-ph="fbPlaceholder"></textarea>
+      <input id="fb-contact" maxlength="120" data-i18n-ph="fbContact" />
+      <div id="fb-status" class="small"></div>
+      <div class="dlg-actions">
+        <button class="primary" data-i18n="send"></button>
+        <button type="button" onclick="this.closest('dialog').close()" data-i18n="close"></button>
+      </div>
+    </form>
   </dialog>
 
   <dialog id="dlg-saved" class="dlg">

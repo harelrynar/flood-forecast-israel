@@ -75,7 +75,7 @@ body.has-banner { --top: 92px; }
 .card { position: absolute; z-index: 7; inset-inline: 0; bottom: calc(env(safe-area-inset-bottom) + 70px); height: 46vh; overflow: auto; overscroll-behavior: contain; background: var(--bg); border-radius: 18px 18px 0 0;
   box-shadow: 0 -6px 24px rgba(0,0,0,.2); padding: 14px 16px calc(env(safe-area-inset-bottom) + 16px); }
 @media (min-width: 900px) { .card { inset-inline-start: auto; inset-inline-end: 12px; bottom: 90px; top: calc(var(--top) + 12px); height: auto; width: 400px; border-radius: 18px; } }
-@media (max-width: 899px) { .card:not([hidden]) ~ .risks, .card:not([hidden]) ~ .legend { display: none; } .card .btns { flex-wrap: wrap; } }
+@media (max-width: 899px) { .card:not([hidden]) ~ .legend { display: none; } .card .btns { flex-wrap: wrap; } }
 .card h2 { margin: 0; font-size: 20px; }
 .card .meta { color: var(--muted); font-size: 13px; margin: 2px 0 10px; }
 .card .close { position: absolute; top: 10px; inset-inline-end: 12px; background: none; border: 0; font-size: 22px; }
@@ -111,6 +111,30 @@ body.has-banner { --top: 92px; }
   .risks { top: calc(var(--top) + 64px); }
 }
 .maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right { bottom: 78px; }
-@media (min-width: 900px) { .card:not([hidden]) ~ .risks { display: none; } }
+
 .card::before { content: ''; display: block; width: 40px; height: 4px; border-radius: 2px; background: var(--border); margin: -4px auto 8px; }
 @media (min-width: 900px) { .card::before { display: none; } }
+
+.map-tools { position: absolute; z-index: 4; top: calc(var(--top) + 62px); inset-inline: 12px; display: flex; gap: 8px; justify-content: space-between; pointer-events: none; }
+.map-tools > * { pointer-events: auto; }
+.risks-chip, .tool-btn { height: 38px; border-radius: 19px; border: 1px solid var(--border); background: var(--panel); color: var(--fg); padding: 0 14px;
+  font-size: 14px; font-weight: 600; box-shadow: var(--shadow); backdrop-filter: blur(6px); display: inline-flex; gap: 6px; align-items: center; }
+.risks-chip.l3 { background: var(--l3); color: #fff; border-color: transparent; }
+.risks-chip.l2 { background: var(--l2); color: #2b1200; border-color: transparent; }
+.risks-chip.l1 { background: #fff6d6; color: #4a3800; }
+.risks-chip .dot { outline: 2px solid #fff; }
+.risks-chip .chev { opacity: .7; }
+.group-h { display: flex; gap: 8px; align-items: center; font-weight: 600; font-size: 14px; margin: 12px 0 2px; }
+.update, .install { position: absolute; z-index: 9; inset-inline: 12px; bottom: calc(env(safe-area-inset-bottom) + 84px); max-width: 460px; margin-inline: auto;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow); padding: 12px 14px; font-size: 14px; }
+.update[hidden], .install[hidden] { display: none; }
+.update ul { margin: 6px 0; padding-inline-start: 18px; }
+.update .row { display: flex; gap: 8px; justify-content: flex-end; }
+.install { display: flex; gap: 10px; align-items: center; }
+.install img { border-radius: 10px; flex: none; }
+.install .txt { flex: 1; }
+.install .x { background: none; border: 0; font-size: 22px; color: var(--muted); }
+.menu { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+.fb-form { display: flex; flex-direction: column; gap: 8px; }
+.fb-form textarea, .fb-form input { width: 100%; border-radius: 12px; border: 1px solid var(--border); padding: 10px 12px; font: inherit; font-size: 16px; background: var(--panel); color: var(--fg); }
+@media (min-width: 900px) { .map-tools { inset-inline-start: 444px; justify-content: flex-start; top: calc(var(--top) + 8px); } }

@@ -48,3 +48,12 @@ npm test
 3. מוסיפים ב-GitHub, תחת Settings ← Secrets and variables ← Actions:
    - משתנים (Variables): `PUSH_API` (כתובת ה-Worker) ו-`VAPID_PUBLIC_KEY`.
    - סודות (Secrets): `VAPID_PRIVATE_KEY` ו-`PUSH_ADMIN_TOKEN` (אותו ערך כמו `ADMIN_TOKEN`).
+
+## פרסום גרסה חדשה
+מוסיפים רשומה בראש `public/changelog.json` עם מספר גרסה חדש ושורות "מה חדש" בעברית ובאנגלית. מי שהאפליקציה פתוחה אצלו יקבל הודעה "גרסה חדשה זמינה" עם כפתור עדכון, ואחרי העדכון יוצג לו "מה חדש".
+
+## משובים
+המשתמשים שולחים משוב מתפריט ⓘ ← "שליחת משוב". אחרי שה-Worker פרוס (ראו התראות פוש), המשובים נשמרים בו ונקראים בכתובת `https://<worker>/inbox?token=<ADMIN_TOKEN>`. עד אז הטופס פותח טיוטת Issue ב-GitHub.
+
+## מפות רקע
+מפה: OpenFreeMap. תצלום אוויר: [EOxCloudless 2024](https://cloudless.eox.at) by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024), חינמי לשימוש לא מסחרי (CC BY-NC-SA 4.0).

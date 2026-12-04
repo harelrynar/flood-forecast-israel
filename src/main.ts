@@ -144,25 +144,53 @@ function renderStrip() {
   $('risk-strip').innerHTML = max.slice(from).map((l) => `<i style="background:${l ? LV_COLORS[l] : 'transparent'}"></i>`).join('');
 }
 
-function renderRisks() {
-  const list = streams.features
-    .map((f) => ({ p: f.properties, max: maxLevel(f.properties.sid) }))
+function riskList() {
+  const from = +($('slider') as HTMLInputElement).min;
+  return streams.features
+    .map((f) => {
+      const sf = fc.streams[f.properties.sid];
+      const lv = sf ? sf.lv.slice(from).split('').map(Number) : [];
+      const max = lv.length ? Math.max(...lv) : 0;
+      return { p: f.properties, max, first: lv.findIndex((l) => l === max) + from };
+    })
     .filter((x) => x.max > 0)
-    .sort((a, b) => b.max - a.max || b.p.km - a.p.km)
-    .slice(0, 25);
-  const el = $('risks');
-  if (!list.length) { el.innerHTML = `<div class="none">✓ ${t('noRisks')}</div>`; return; }
-  const open = window.innerWidth >= 640 ? ' open' : '';
-  el.innerHTML = `<details${open}><summary><i class="dot l${list[0].max}"></i> ${t('topRisks')} (${list.length}) ▾</summary>` + list.map((x) =>
-    `<button data-sid="${x.p.sid}"><i class="dot l${x.max}"></i>${streamName(x.p)} <span class="small">${t(`level${x.max}` as Key)}</span></button>`).join('') + '</details>';
-  el.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => select(b.dataset.sid!, true)));
+    .sort((a, b) => b.max - a.max || a.first - b.first || b.p.km - a.p.km);
+}
+
+function renderRisks() {
+  const list = riskList();
+  const chip = $('risks');
+  chip.className = `risks-chip l${list[0]?.max ?? 0}`;
+  chip.innerHTML = list.length
+    ? `<i class="dot l${list[0].max}"></i> ${list.length} ${t('streamsAtRisk')} <span class="chev">▾</span>`
+    : `✓ ${t('noRisks')}`;
+  if (riskListOpen) renderRiskSheet();
+}
+
+let riskListOpen = false;
+function renderRiskSheet() {
+  const list = riskList();
+  const startMs = Date.parse(fc.start);
+  const card = $('card');
+  const groups = [3, 2, 1].map((lv) => ({ lv, items: list.filter((x) => x.max === lv) })).filter((g) => g.items.length);
+  card.innerHTML = `
+    <button class="close" aria-label="${t('close')}">×</button>
+    <h2>${t('topRisks')}</h2>
+    <div class="meta">${list.length ? `${list.length} ${t('streamsAtRisk')}` : t('noRisks')}</div>
+    ${groups.map((g) => `<div class="group-h"><i class="dot l${g.lv}"></i> ${t(`level${g.lv}` as Key)} (${g.items.length})</div>
+      <ul class="nearby">${g.items.map((x) => `<li><button data-sid="${x.p.sid}"><span class="nm">${streamName(x.p)}</span>
+        <span class="small">${fmtTime(new Date(startMs + x.first * 3600e3))}</span></button></li>`).join('')}</ul>`).join('')}`;
+  card.hidden = false;
+  card.scrollTop = 0;
+  card.querySelector('.close')!.addEventListener('click', closeCards);
+  bindNearby(card);
 }
 
 function renderCard() {
   const f = streams.features.find((x) => x.properties.sid === selected);
   const s = selected ? fc.streams[selected] : undefined;
   const card = $('card');
-  if (!f || !s) { card.hidden = true; return; }
+  if (!f || !s) { if (!riskListOpen && !selectedPoint) card.hidden = true; return; }
   const p = f.properties;
   const lv = +s.lv[hour], cf = +s.cf[hour];
   const startMs = Date.parse(fc.start);
@@ -216,7 +244,7 @@ function renderCard() {
 
 function select(sid: string | null, fly = false) {
   selected = sid;
-  if (sid) { selectedPoint = null; draftPoint = null; }
+  if (sid) { selectedPoint = null; draftPoint = null; riskListOpen = false; }
   const url = new URL(location.href);
   if (sid) url.searchParams.set('stream', sid); else url.searchParams.delete('stream');
   history.replaceState(null, '', url);
@@ -240,7 +268,7 @@ function mapPadding() {
 }
 
 function closeCards() {
-  selectedPoint = null; draftPoint = null;
+  selectedPoint = null; draftPoint = null; riskListOpen = false;
   if (selected) select(null); else $('card').hidden = true;
   (map.getSource('points') as GeoJSONSource | undefined)?.setData(pointsData());
 }
@@ -278,7 +306,7 @@ function bindNearby(card: HTMLElement) {
 
 function selectPoint(id: string) {
   if (selected) select(null);
-  selectedPoint = id; draftPoint = null;
+  selectedPoint = id; draftPoint = null; riskListOpen = false;
   refreshPoints();
   renderPointCard();
   const p = getSaved().points.find((x) => x.id === id);
@@ -303,6 +331,7 @@ function renderPointCard() {
 
 function openDraft(lat: number, lon: number) {
   if (selected) select(null);
+  riskListOpen = false;
   selectedPoint = null; draftPoint = { lat, lon };
   refreshPoints();
   const card = $('card');
@@ -350,6 +379,12 @@ function openSaved() {
   dlg.showModal();
 }
 $('btn-saved').addEventListener('click', openSaved);
+$('risks').addEventListener('click', () => {
+  if (riskListOpen) { closeCards(); return; }
+  if (selected) select(null);
+  selectedPoint = null; draftPoint = null; refreshPoints();
+  riskListOpen = true; renderRiskSheet();
+});
 $('saved-add').addEventListener('click', () => {
   ($('dlg-saved') as HTMLDialogElement).close();
   closeCards();
@@ -397,6 +432,129 @@ searchEl.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { resultsEl.hidden = true; searchEl.blur(); }
 });
 document.addEventListener('click', (e) => { if (!(e.target as HTMLElement).closest('.search')) resultsEl.hidden = true; });
+
+// ---------- satellite basemap (EOX Sentinel-2 cloudless, free for non-commercial use) ----------
+let satellite = localStorage.getItem('basemap') === 'sat';
+function addSatellite() {
+  if (map.getSource('sat')) return;
+  map.addSource('sat', {
+    type: 'raster', tileSize: 256, maxzoom: 15,
+    tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg'],
+    attribution: '<a href="https://cloudless.eox.at" target="_blank">EOxCloudless 2024</a> by <a href="https://eox.at" target="_blank">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2024)',
+  });
+  map.addLayer({ id: 'sat', type: 'raster', source: 'sat', layout: { visibility: 'none' } }, map.getLayer('radar') ? 'radar' : 'streams-sel');
+}
+function applyBasemap() {
+  addSatellite();
+  map.setLayoutProperty('sat', 'visibility', satellite ? 'visible' : 'none');
+  map.setPaintProperty('streams-label', 'text-color', satellite ? '#ffffff' : '#0f3d5e');
+  map.setPaintProperty('streams-label', 'text-halo-color', satellite ? '#000000' : '#ffffff');
+  const btn = $('btn-basemap');
+  btn.textContent = satellite ? `🗺 ${t('mapView')}` : `🛰 ${t('satView')}`;
+}
+$('btn-basemap').addEventListener('click', () => {
+  satellite = !satellite;
+  localStorage.setItem('basemap', satellite ? 'sat' : 'map');
+  applyBasemap();
+});
+
+// ---------- install as app ----------
+type BIPEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
+let installEvent: BIPEvent | null = null;
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
+const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e as BIPEvent; maybeOfferInstall(); });
+function maybeOfferInstall() {
+  if (isStandalone() || localStorage.getItem('installDismissed')) return;
+  if (!installEvent && !isIos()) return;
+  if (($('dlg-info') as HTMLDialogElement).open || !$('update').hidden) return; // one prompt at a time
+  showInstall();
+}
+function showInstall() {
+  const el = $('install');
+  $('install-text').textContent = installEvent ? t('installText') : t('installIos');
+  $('install-go').hidden = !installEvent;
+  el.hidden = false;
+}
+$('install-go').addEventListener('click', async () => {
+  if (!installEvent) return;
+  await installEvent.prompt();
+  installEvent = null;
+  $('install').hidden = true;
+});
+$('install-close').addEventListener('click', () => { $('install').hidden = true; localStorage.setItem('installDismissed', '1'); });
+$('menu-install').addEventListener('click', () => { ($('dlg-info') as HTMLDialogElement).close(); if (isStandalone()) return; showInstall(); });
+$('dlg-info').addEventListener('close', () => setTimeout(maybeOfferInstall, 800));
+
+// ---------- new version notice ----------
+interface Release { version: string; date: string; he: string[]; en: string[] }
+const APP_VERSION = __APP_VERSION__;
+async function checkVersion() {
+  try {
+    const rel: Release[] = await fetch(`${BASE}changelog.json?t=${Date.now()}`, { cache: 'no-store' }).then((r) => r.json());
+    const latest = rel[0];
+    if (latest && latest.version !== APP_VERSION) {
+      showUpdate(t('newVersion').replace('{v}', latest.version), (getLang() === 'he' ? latest.he : latest.en), true);
+    }
+  } catch { /* offline */ }
+}
+function showUpdate(title: string, notes: string[], needsReload: boolean) {
+  const el = $('update');
+  el.innerHTML = `<div><strong>${title}</strong><ul>${notes.map((n) => `<li>${escapeHtml(n)}</li>`).join('')}</ul></div>
+    <div class="row">${needsReload ? `<button class="primary" id="upd-go">${t('updateNow')}</button>` : ''}<button class="secondary" id="upd-close">${needsReload ? t('later') : t('understood')}</button></div>`;
+  el.hidden = false;
+  $('upd-close').addEventListener('click', () => { el.hidden = true; setTimeout(maybeOfferInstall, 600); });
+  $('install').hidden = true;
+  if (needsReload) $('upd-go').addEventListener('click', async () => {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    await reg?.update().catch(() => {});
+    location.reload();
+  });
+}
+async function whatsNewAfterUpdate() {
+  const seen = localStorage.getItem('seenVersion');
+  localStorage.setItem('seenVersion', APP_VERSION);
+  if (!seen || seen === APP_VERSION) return;
+  try {
+    const rel: Release[] = await fetch(`${BASE}changelog.json`).then((r) => r.json());
+    const cur = rel.find((r) => r.version === APP_VERSION);
+    if (cur) showUpdate(t('whatsNew').replace('{v}', cur.version), getLang() === 'he' ? cur.he : cur.en, false);
+  } catch { /* ignore */ }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
+setInterval(checkVersion, 30 * 60e3);
+
+// ---------- feedback ----------
+const FEEDBACK_API = import.meta.env.VITE_PUSH_API as string | undefined;
+$('menu-feedback').addEventListener('click', () => {
+  ($('dlg-info') as HTMLDialogElement).close();
+  $('fb-status').textContent = '';
+  ($('dlg-feedback') as HTMLDialogElement).showModal();
+});
+$('fb-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const text = ($('fb-text') as HTMLTextAreaElement).value.trim();
+  const contact = ($('fb-contact') as HTMLInputElement).value.trim();
+  if (!text) return;
+  const status = $('fb-status');
+  if (!FEEDBACK_API) {
+    // Not configured yet: fall back to a GitHub issue draft.
+    const url = `https://github.com/harelrynar/flood-forecast-israel/issues/new?title=${encodeURIComponent('משוב: ' + text.slice(0, 50))}&body=${encodeURIComponent(text + (contact ? `\n\n${contact}` : '') + `\n\nversion ${APP_VERSION}`)}`;
+    window.open(url, '_blank', 'noopener');
+    return;
+  }
+  status.textContent = '…';
+  try {
+    const r = await fetch(`${FEEDBACK_API}/feedback`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, contact, lang: getLang(), version: APP_VERSION, stream: selected, ua: navigator.userAgent.slice(0, 200) }),
+    });
+    if (!r.ok) throw new Error(String(r.status));
+    status.textContent = t('fbThanks');
+    ($('fb-text') as HTMLTextAreaElement).value = '';
+    setTimeout(() => ($('dlg-feedback') as HTMLDialogElement).close(), 1500);
+  } catch { status.textContent = t('fbError'); }
+});
 
 // ---------- radar (RainViewer, latest frame) ----------
 async function addRadar() {
@@ -502,8 +660,10 @@ map.on('style.load', async () => {
   ($('slider') as HTMLInputElement).value = String(hour);
   renderMeta(); renderStrip(); renderRisks(); refresh();
   if (selected) select(selected, true);
-  addRadar();
+  addRadar().then(applyBasemap);
 });
+whatsNewAfterUpdate();
+checkVersion();
 if (!localStorage.getItem('disclaimerSeen')) {
   ($('dlg-info') as HTMLDialogElement).showModal();
   localStorage.setItem('disclaimerSeen', '1');
