@@ -3,7 +3,8 @@ import type { GeoJSONSource, MapGeoJSONFeature } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './style.css';
-import { t, getLang, setLang, applyDir, fmtTime, fmtDay, streamName, type Key } from './i18n';
+import { t, getLang, setLang, applyDir, fmtTime, streamName, type Key } from './i18n';
+import { getSaved, isSavedStream, toggleStream, addPoint, removePoint, distanceKm, norm, type SavedPoint } from './saved';
 import { rainChart } from './chart';
 import { pushConfigured, pushSupported, getPrefs, enablePush, updatePrefs, currentSubscription } from './push';
 import type { Forecast, StreamProps } from './types';
@@ -17,9 +18,14 @@ let streams: GeoJSON.FeatureCollection<GeoJSON.MultiLineString, StreamProps>;
 let hour = 0;
 let selected: string | null = new URLSearchParams(location.search).get('stream');
 let playing: number | null = null;
+let selectedPoint: string | null = null;            // saved point id
+let draftPoint: { lat: number; lon: number } | null = null;
+let addMode = false;
+const isMobile = () => window.innerWidth < 900;
 
 maplibregl.setWorkerUrl(workerUrl);
 applyDir();
+($('legend') as HTMLDetailsElement).open = !isMobile();
 $('btn-lang').textContent = getLang() === 'he' ? 'EN' : 'עב';
 
 const map = new maplibregl.Map({
@@ -85,8 +91,28 @@ function addLayers() {
     layout: { 'symbol-placement': 'line', 'text-field': ['get', getLang() === 'en' ? 'en' : 'he'], 'text-size': 12, 'text-font': ['Noto Sans Regular'] },
     paint: { 'text-color': '#0f3d5e', 'text-halo-color': '#fff', 'text-halo-width': 1.5 } });
 
-  map.on('click', 'streams-hit', (e) => { const f = e.features?.[0] as MapGeoJSONFeature | undefined; if (f) select(f.properties.sid as string); });
+  // Saved points layer
+  map.addSource('points', { type: 'geojson', data: pointsData() });
+  map.addLayer({ id: 'points', type: 'circle', source: 'points',
+    paint: { 'circle-radius': 8, 'circle-color': '#1b75bb', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2.5 } });
+  map.addLayer({ id: 'points-label', type: 'symbol', source: 'points',
+    layout: { 'text-field': ['get', 'name'], 'text-size': 12, 'text-offset': [0, 1.3], 'text-anchor': 'top', 'text-font': ['Noto Sans Regular'] },
+    paint: { 'text-color': '#0f3d5e', 'text-halo-color': '#fff', 'text-halo-width': 1.5 } });
+
+  // One click handler: point > stream > empty map (closes the card).
+  map.on('click', (e) => {
+    if (addMode) { addMode = false; toast(null); openDraft(e.lngLat.lat, e.lngLat.lng); return; }
+    const pad = 6;
+    const box: [maplibregl.PointLike, maplibregl.PointLike] = [[e.point.x - pad, e.point.y - pad], [e.point.x + pad, e.point.y + pad]];
+    const pt = map.queryRenderedFeatures(box, { layers: ['points'] })[0];
+    if (pt) { selectPoint(pt.properties.id as string); return; }
+    const f = map.queryRenderedFeatures(e.point, { layers: ['streams-hit'] })[0] as MapGeoJSONFeature | undefined;
+    if (f) { select(f.properties.sid as string); return; }
+    closeCards();
+  });
   map.on('mouseenter', 'streams-hit', () => (map.getCanvas().style.cursor = 'pointer'));
+  map.on('mouseenter', 'points', () => (map.getCanvas().style.cursor = 'pointer'));
+  map.on('mouseleave', 'points', () => (map.getCanvas().style.cursor = ''));
   map.on('mouseleave', 'streams-hit', () => (map.getCanvas().style.cursor = ''));
 }
 
@@ -102,6 +128,7 @@ function refresh() {
   pill.textContent = t(`conf${c}` as Key);
   pill.title = t(`conf${c}d` as Key);
   if (selected) renderCard();
+  else if (selectedPoint) renderPointCard();
 }
 
 function renderStrip() {
@@ -125,20 +152,6 @@ function renderRisks() {
   el.innerHTML = `<details${open}><summary><i class="dot l${list[0].max}"></i> ${t('topRisks')} (${list.length}) ▾</summary>` + list.map((x) =>
     `<button data-sid="${x.p.sid}"><i class="dot l${x.max}"></i>${streamName(x.p)} <span class="small">${t(`level${x.max}` as Key)}</span></button>`).join('') + '</details>';
   el.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => select(b.dataset.sid!, true)));
-}
-
-function renderOutlook() {
-  $('outlook').hidden = !fc.outlook?.length;
-  const days = fc.outlook[0]?.days ?? [];
-  const cell = (mm: number, pop: number, i: number) => {
-    const a = Math.min(1, mm / 30);
-    const bg = mm >= 0.5 ? `rgba(27,117,187,${0.15 + 0.75 * a})` : 'transparent';
-    const fg = a > 0.5 ? '#fff' : 'inherit';
-    return `<td class="${i >= 3 ? 'ctx' : ''}"><span class="mm" style="background:${bg};color:${fg}" title="${pop ?? '-'}%">${mm >= 0.5 ? mm.toFixed(0) : '·'}</span></td>`;
-  };
-  $('outlook-body').innerHTML = `<table><thead><tr><th></th>${days.map((d, i) => `<th class="${i >= 3 ? 'ctx' : ''}">${fmtDay(d.date)}</th>`).join('')}</tr></thead><tbody>` +
-    fc.outlook.map((r) => `<tr><th class="region">${getLang() === 'he' ? r.he : r.en}</th>${r.days.map((d, i) => cell(d.mm, d.pop, i)).join('')}</tr>`).join('') +
-    `</tbody></table><div class="note">${t('mm')} · ${t('outlookNote')}</div>`;
 }
 
 function renderCard() {
@@ -182,12 +195,14 @@ function renderCard() {
     <div class="chart-title">${t('rainChart')}</div>
     <div class="chart">${rainChart(s.md.slice(from), s.p9.slice(from), s.lv.slice(from), s.cf.slice(from), hour - from, startMs + from * 3600e3, getLang() === 'he')}</div>
     <div class="btns">
-      <button class="primary" id="card-follow">🔔 ${following ? t('unfollow') : t('follow')}</button>
+      <button class="${isSavedStream(p.sid) ? 'primary' : 'secondary'}" id="card-save">${isSavedStream(p.sid) ? '★ ' + t('isSaved') : '☆ ' + t('save')}</button>
+      <button class="secondary" id="card-follow">🔔 ${following ? t('unfollow') : t('follow')}</button>
       <button class="secondary" id="card-share">${t('share')}</button>
     </div>`;
   card.hidden = false;
-  card.querySelector('.close')!.addEventListener('click', () => select(null));
+  card.querySelector('.close')!.addEventListener('click', closeCards);
   $('card-follow').addEventListener('click', () => toggleFollow(p.sid));
+  $('card-save').addEventListener('click', () => { toggleStream(p.sid); renderCard(); });
   $('card-share').addEventListener('click', () => {
     const url = `${location.origin}${location.pathname}?stream=${p.sid}`;
     if (navigator.share) navigator.share({ title: streamName(p), url }).catch(() => {});
@@ -197,6 +212,7 @@ function renderCard() {
 
 function select(sid: string | null, fly = false) {
   selected = sid;
+  if (sid) { selectedPoint = null; draftPoint = null; }
   const url = new URL(location.href);
   if (sid) url.searchParams.set('stream', sid); else url.searchParams.delete('stream');
   history.replaceState(null, '', url);
@@ -207,10 +223,176 @@ function select(sid: string | null, fly = false) {
     if (f) {
       const b = new maplibregl.LngLatBounds();
       f.geometry.coordinates.flat().forEach((c) => b.extend(c as [number, number]));
-      map.fitBounds(b, { padding: { top: 120, bottom: window.innerWidth < 900 ? window.innerHeight * 0.55 : 100, left: 40, right: window.innerWidth < 900 ? 40 : 440 }, maxZoom: 12 });
+      map.fitBounds(b, { padding: mapPadding(), maxZoom: 12 });
     }
   }
 }
+
+function mapPadding() {
+  const rtl = getLang() === 'he';
+  return isMobile()
+    ? { top: 120, bottom: window.innerHeight * 0.5 + 20, left: 30, right: 30 }
+    : { top: 130, bottom: 100, left: rtl ? 440 : 40, right: rtl ? 40 : 440 };
+}
+
+function closeCards() {
+  selectedPoint = null; draftPoint = null;
+  if (selected) select(null); else $('card').hidden = true;
+  (map.getSource('points') as GeoJSONSource | undefined)?.setData(pointsData());
+}
+
+// ---------- saved points ----------
+function pointsData(): GeoJSON.FeatureCollection {
+  const pts: (SavedPoint | { id: string; name: string; lat: number; lon: number })[] = [...getSaved().points];
+  if (draftPoint) pts.push({ id: '_draft', name: '', ...draftPoint });
+  return { type: 'FeatureCollection', features: pts.map((p) => ({ type: 'Feature', properties: { id: p.id, name: p.name }, geometry: { type: 'Point', coordinates: [p.lon, p.lat] } })) };
+}
+function refreshPoints() { (map.getSource('points') as GeoJSONSource | undefined)?.setData(pointsData()); }
+
+function nearbyStreams(lat: number, lon: number) {
+  return streams.features
+    .map((f) => ({ p: f.properties, d: distanceKm(lat, lon, f.geometry.coordinates) }))
+    .filter((x) => x.d <= 10)
+    .sort((a, b) => maxLevel(b.p.sid) - maxLevel(a.p.sid) || a.d - b.d)
+    .slice(0, 12);
+}
+
+function nearbyHtml(lat: number, lon: number) {
+  const list = nearbyStreams(lat, lon);
+  if (!list.length) return `<p class="small">${t('noNearby')}</p>`;
+  return `<div class="chart-title">${t('nearby')}</div><ul class="nearby">` + list.map((x) => {
+    const now = levelAt(x.p.sid, hour), mx = maxLevel(x.p.sid);
+    return `<li><button data-sid="${x.p.sid}"><i class="dot l${mx}"></i><span class="nm">${streamName(x.p)}</span>
+      <span class="small">${x.d.toFixed(1)} ${t('km')}</span>
+      <span class="badge l${now}">${t(`level${now}` as Key)}</span></button></li>`;
+  }).join('') + '</ul>';
+}
+
+function bindNearby(card: HTMLElement) {
+  card.querySelectorAll<HTMLButtonElement>('.nearby button').forEach((b) => b.addEventListener('click', () => select(b.dataset.sid!, true)));
+}
+
+function selectPoint(id: string) {
+  if (selected) select(null);
+  selectedPoint = id; draftPoint = null;
+  refreshPoints();
+  renderPointCard();
+  const p = getSaved().points.find((x) => x.id === id);
+  if (p) map.easeTo({ center: [p.lon, p.lat], zoom: Math.max(map.getZoom(), 10), padding: mapPadding() });
+}
+
+function renderPointCard() {
+  const p = getSaved().points.find((x) => x.id === selectedPoint);
+  const card = $('card');
+  if (!p) { card.hidden = true; return; }
+  card.innerHTML = `
+    <button class="close" aria-label="${t('close')}">×</button>
+    <h2>📍 ${escapeHtml(p.name)}</h2>
+    <div class="meta">${t('myPoint')} · ${fmtTime(new Date(Date.parse(fc.start) + hour * 3600e3))}</div>
+    ${nearbyHtml(p.lat, p.lon)}
+    <div class="btns"><button class="secondary" id="pt-del">${t('del')}</button></div>`;
+  card.hidden = false;
+  card.querySelector('.close')!.addEventListener('click', closeCards);
+  $('pt-del').addEventListener('click', () => { removePoint(p.id); closeCards(); });
+  bindNearby(card);
+}
+
+function openDraft(lat: number, lon: number) {
+  if (selected) select(null);
+  selectedPoint = null; draftPoint = { lat, lon };
+  refreshPoints();
+  const card = $('card');
+  card.innerHTML = `
+    <button class="close" aria-label="${t('close')}">×</button>
+    <h2>📍 ${t('newPoint')}</h2>
+    <form id="pt-form" class="pt-form">
+      <input id="pt-name" maxlength="60" required placeholder="${t('pointName')}" />
+      <button class="primary">${t('save')}</button>
+    </form>
+    ${nearbyHtml(lat, lon)}`;
+  card.hidden = false;
+  card.querySelector('.close')!.addEventListener('click', closeCards);
+  $('pt-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = ($('pt-name') as HTMLInputElement).value.trim();
+    if (!name) return;
+    const pt = addPoint(name, lat, lon);
+    draftPoint = null;
+    selectPoint(pt.id);
+  });
+  bindNearby(card);
+  map.easeTo({ center: [lon, lat], padding: mapPadding() });
+  if (!isMobile()) ($('pt-name') as HTMLInputElement).focus();
+}
+
+function openSaved() {
+  const s = getSaved();
+  const items: string[] = [];
+  for (const sid of s.streams) {
+    const f = streams.features.find((x) => x.properties.sid === sid);
+    if (f) items.push(`<li><button data-sid="${sid}"><i class="dot l${maxLevel(sid)}"></i>${streamName(f.properties)}</button></li>`);
+  }
+  for (const p of s.points) {
+    const mx = Math.max(0, ...nearbyStreams(p.lat, p.lon).map((x) => maxLevel(x.p.sid)));
+    items.push(`<li><button data-pt="${p.id}"><i class="dot l${mx}"></i>📍 ${escapeHtml(p.name)}</button></li>`);
+  }
+  const list = $('saved-list');
+  list.innerHTML = items.length ? items.join('') : `<li class="small">${t('noSaved')}</li>`;
+  const dlg = $('dlg-saved') as HTMLDialogElement;
+  list.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.addEventListener('click', () => {
+    dlg.close();
+    if (b.dataset.sid) select(b.dataset.sid, true); else selectPoint(b.dataset.pt!);
+  }));
+  dlg.showModal();
+}
+$('btn-saved').addEventListener('click', openSaved);
+$('saved-add').addEventListener('click', () => {
+  ($('dlg-saved') as HTMLDialogElement).close();
+  closeCards();
+  addMode = true;
+  toast(t('tapMap'), () => { addMode = false; });
+});
+
+let toastCancel: (() => void) | null = null;
+function toast(msg: string | null, onCancel?: () => void) {
+  const el = $('toast');
+  if (!msg) { el.hidden = true; toastCancel = null; return; }
+  toastCancel = onCancel || null;
+  el.innerHTML = `<span>${msg}</span> <button>${t('cancel')}</button>`;
+  el.querySelector('button')!.addEventListener('click', () => { toastCancel?.(); toast(null); });
+  el.hidden = false;
+}
+
+const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+
+// ---------- search ----------
+const searchEl = $('search') as HTMLInputElement;
+const resultsEl = $('search-results');
+function runSearch() {
+  const q = norm(searchEl.value);
+  if (!q) { resultsEl.hidden = true; return; }
+  const hits: string[] = [];
+  for (const p of getSaved().points) if (norm(p.name).includes(q)) hits.push(`<li><button data-pt="${p.id}">📍 ${escapeHtml(p.name)}</button></li>`);
+  const st = streams.features
+    .filter((f) => norm(f.properties.he).includes(q) || norm(f.properties.en || '').includes(q))
+    .sort((a, b) => Number(norm(b.properties.he).startsWith(q)) - Number(norm(a.properties.he).startsWith(q)) || maxLevel(b.properties.sid) - maxLevel(a.properties.sid) || b.properties.km - a.properties.km)
+    .slice(0, 8);
+  for (const f of st) hits.push(`<li><button data-sid="${f.properties.sid}"><i class="dot l${maxLevel(f.properties.sid)}"></i>${streamName(f.properties)} <span class="small">${f.properties.km} ${t('km')}</span></button></li>`);
+  resultsEl.innerHTML = hits.length ? hits.join('') : `<li class="small none">${t('noResults')}</li>`;
+  resultsEl.hidden = false;
+  resultsEl.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.addEventListener('click', () => pick(b)));
+}
+function pick(b: HTMLButtonElement) {
+  searchEl.value = ''; resultsEl.hidden = true; searchEl.blur();
+  if (b.dataset.sid) select(b.dataset.sid, true); else selectPoint(b.dataset.pt!);
+}
+searchEl.addEventListener('input', runSearch);
+searchEl.addEventListener('focus', runSearch);
+searchEl.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { const b = resultsEl.querySelector<HTMLButtonElement>('button'); if (b) pick(b); }
+  if (e.key === 'Escape') { resultsEl.hidden = true; searchEl.blur(); }
+});
+document.addEventListener('click', (e) => { if (!(e.target as HTMLElement).closest('.search')) resultsEl.hidden = true; });
 
 // ---------- radar (RainViewer, latest frame) ----------
 async function addRadar() {
@@ -294,15 +476,6 @@ $('btn-lang').addEventListener('click', () => {
   setLang(getLang() === 'he' ? 'en' : 'he');
   location.reload();
 });
-$('outlook-toggle').addEventListener('click', () => {
-  const b = $('outlook-body'); b.hidden = !b.hidden;
-  localStorage.setItem('outlookOpen', b.hidden ? '0' : '1');
-});
-$('search').addEventListener('change', (e) => {
-  const v = (e.target as HTMLInputElement).value.trim();
-  const f = streams.features.find((x) => x.properties.he === v || x.properties.en === v);
-  if (f) { select(f.properties.sid, true); (e.target as HTMLInputElement).value = ''; }
-});
 
 function renderMeta() {
   const banner = $('banner');
@@ -312,8 +485,6 @@ function renderMeta() {
   else if (fc.stale || Date.now() - Date.parse(fc.generated) > 3 * 3600e3) { banner.textContent = `⚠ ${t('stale')}`; banner.hidden = false; }
   document.body.classList.toggle('has-banner', !banner.hidden);
   $('updated').textContent = `${t('updated')}: ${fmtTime(new Date(fc.generated))}`;
-  $('stream-list').innerHTML = streams.features.map((f) => `<option value="${streamName(f.properties)}">`).join('');
-  if (localStorage.getItem('outlookOpen') !== '0' && window.innerWidth >= 900) $('outlook-body').hidden = false;
 }
 
 // ---------- boot ----------
@@ -325,7 +496,7 @@ map.on('style.load', async () => {
   await dataReady;
   addLayers();
   ($('slider') as HTMLInputElement).value = String(hour);
-  renderMeta(); renderStrip(); renderRisks(); renderOutlook(); refresh();
+  renderMeta(); renderStrip(); renderRisks(); refresh();
   if (selected) select(selected, true);
   addRadar();
 });
@@ -335,4 +506,4 @@ if (!localStorage.getItem('disclaimerSeen')) {
 }
 if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register(`${BASE}sw.js`);
 // Reload data every 15 minutes while open.
-setInterval(async () => { await loadData(); renderMeta(); renderStrip(); renderRisks(); renderOutlook(); refresh(); }, 15 * 60e3);
+setInterval(async () => { await loadData(); renderMeta(); renderStrip(); renderRisks(); refresh(); }, 15 * 60e3);

@@ -17,6 +17,7 @@
       <div><h1 data-i18n="title"></h1><div class="sub" data-i18n="subtitle"></div></div>
     </div>
     <div class="actions">
+      <button id="btn-saved" class="icon-btn" data-i18n-title="saved">★</button>
       <button id="btn-push" class="icon-btn" data-i18n-title="notifications">🔔</button>
       <button id="btn-info" class="icon-btn" data-i18n-title="about">ⓘ</button>
       <button id="btn-lang" class="lang-btn">EN</button>
@@ -25,28 +26,16 @@
 
   <div id="banner" class="banner" hidden></div>
 
-  <section id="outlook" class="outlook">
-    <button id="outlook-toggle" class="outlook-toggle"><span data-i18n="outlook"></span> <span class="chev">▾</span></button>
-    <div id="outlook-body" class="outlook-body" hidden></div>
-  </section>
-
   <main id="map" aria-label="map"></main>
 
   <div class="search">
-    <input id="search" type="search" data-i18n-ph="search" list="stream-list" autocomplete="off" />
-    <datalist id="stream-list"></datalist>
+    <span class="search-icon">⌕</span>
+    <input id="search" type="search" data-i18n-ph="search" autocomplete="off" enterkeyhint="search" />
+    <ul id="search-results" class="search-results" hidden></ul>
   </div>
 
-  <div class="legend" id="legend">
-    <div class="row"><i class="sw l3"></i><span data-i18n="level3"></span></div>
-    <div class="row"><i class="sw l2"></i><span data-i18n="level2"></span></div>
-    <div class="row"><i class="sw l1"></i><span data-i18n="level1"></span></div>
-    <div class="row"><i class="sw l0"></i><span data-i18n="level0"></span></div>
-    <hr />
-    <div class="row"><i class="ln solid"></i><span data-i18n="conf3"></span></div>
-    <div class="row"><i class="ln mid"></i><span data-i18n="conf2"></span></div>
-    <div class="row"><i class="ln dash"></i><span data-i18n="conf1"></span></div>
-  </div>
+  <div id="toast" class="toast" hidden></div>
+
 
   <footer class="timebar">
     <button id="btn-play" class="play" data-i18n-title="play">▶</button>
@@ -60,6 +49,17 @@
 
   <section id="card" class="card" hidden aria-live="polite"></section>
   <aside id="risks" class="risks"></aside>
+  <details class="legend" id="legend">
+    <summary data-i18n="legend"></summary>
+    <div class="row"><i class="sw l3"></i><span data-i18n="level3"></span></div>
+    <div class="row"><i class="sw l2"></i><span data-i18n="level2"></span></div>
+    <div class="row"><i class="sw l1"></i><span data-i18n="level1"></span></div>
+    <div class="row"><i class="sw l0"></i><span data-i18n="level0"></span></div>
+    <hr />
+    <div class="row"><i class="ln solid"></i><span data-i18n="conf3"></span></div>
+    <div class="row"><i class="ln mid"></i><span data-i18n="conf2"></span></div>
+    <div class="row"><i class="ln dash"></i><span data-i18n="conf1"></span></div>
+  </details>
 
   <dialog id="dlg-info" class="dlg">
     <h2 data-i18n="disclaimerTitle"></h2>
@@ -69,6 +69,16 @@
     <p class="small" data-i18n="sources"></p>
     <p class="small" id="updated"></p>
     <form method="dialog"><button class="primary" data-i18n="understood"></button></form>
+  </dialog>
+
+  <dialog id="dlg-saved" class="dlg">
+    <h2 data-i18n="saved"></h2>
+    <ul id="saved-list" class="saved-list"></ul>
+    <p class="small" data-i18n="savedNote"></p>
+    <div class="dlg-actions">
+      <button id="saved-add" class="primary" data-i18n="addPoint"></button>
+      <form method="dialog"><button data-i18n="close"></button></form>
+    </div>
   </dialog>
 
   <dialog id="dlg-push" class="dlg">
