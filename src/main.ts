@@ -39,8 +39,12 @@ const map = new maplibregl.Map({
 // stream layers still work.
 const BLANK: maplibregl.StyleSpecification = { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#eef2f5' } }],
   glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf' };
-const styleTimer = setTimeout(() => { if (!map.isStyleLoaded()) map.setStyle(BLANK); }, 8000);
-map.once('style.load', () => clearTimeout(styleTimer));
+// Only give up on the basemap when its style fails to load, or after a long wait.
+let styleOk = false;
+const fallbackStyle = () => { if (!styleOk) { styleOk = true; map.setStyle(BLANK); } };
+const styleTimer = setTimeout(fallbackStyle, 25000);
+map.once('style.load', () => { styleOk = true; clearTimeout(styleTimer); });
+map.on('error', (e) => { if (!styleOk && /styles\//.test(String((e.error as Error)?.message))) fallbackStyle(); });
 const ctrlPos = getLang() === 'he' ? 'bottom-left' : 'bottom-right';
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), ctrlPos);
 map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: false } }), ctrlPos);
