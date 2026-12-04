@@ -8,6 +8,7 @@ import { climateZone, dominantZone } from './lib/risk.mjs';
 const MIN_KM = Number(process.argv[process.argv.indexOf('--min-km') + 1]) || 4;
 const ENDPOINTS = [
   'https://overpass-api.de/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
 ];
 const QUERY = `
@@ -24,7 +25,7 @@ out tags geom;`;
 
 async function overpass() {
   let lastErr;
-  for (const url of ENDPOINTS) {
+  for (let round = 0; round < 3; round++) for (const url of ENDPOINTS) {
     try {
       const res = await fetch(url, {
         method: 'POST',
@@ -32,8 +33,10 @@ async function overpass() {
         headers: { 'User-Agent': 'flood-forecast-israel (github.com/harelrynar/flood-forecast-israel)' },
       });
       if (!res.ok) throw new Error(`${url} -> ${res.status}`);
-      return await res.json();
-    } catch (e) { lastErr = e; console.warn(String(e)); }
+      const text = await res.text();
+      if (!text.startsWith('{')) throw new Error(`${url} -> non-JSON: ${text.slice(0, 200)}`);
+      return JSON.parse(text);
+    } catch (e) { lastErr = e; console.warn(String(e)); await new Promise((r) => setTimeout(r, 15000 * (round + 1))); }
   }
   throw lastErr;
 }
