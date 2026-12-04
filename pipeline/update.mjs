@@ -33,7 +33,15 @@ const REGIONS = [
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function getJson(url, tries = 4) {
   for (let i = 0; ; i++) {
-    const res = await fetch(url);
+    let res;
+    try {
+      res = await fetch(url, { signal: AbortSignal.timeout(60000) });
+    } catch (e) {
+      if (i >= tries - 1) throw e;
+      console.warn(`network error (${e.cause?.code || e.name}), retrying`);
+      await sleep(5000 * 2 ** i);
+      continue;
+    }
     if (res.ok) return res.json();
     if (i >= tries - 1 || (res.status < 500 && res.status !== 429)) {
       throw new Error(`${res.status} ${await res.text().catch(() => '')}`.slice(0, 300));
