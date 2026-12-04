@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f3d5e" />
+  <meta name="description" content="מפת תחזית שטפונות לנחלי ישראל ל-72 שעות קדימה, עם רמת ביטחון, מכ״ם גשם והתראות" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <title>תחזית שטפונות · Flood Forecast Israel</title>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="./icons/icon.svg" alt="" width="28" height="28" />
+      <div><h1 data-i18n="title"></h1><div class="sub" data-i18n="subtitle"></div></div>
+    </div>
+    <div class="actions">
+      <button id="btn-push" class="icon-btn" data-i18n-title="notifications">🔔</button>
+      <button id="btn-info" class="icon-btn" data-i18n-title="about">ⓘ</button>
+      <button id="btn-lang" class="lang-btn">EN</button>
+    </div>
+  </header>
+
+  <div id="banner" class="banner" hidden></div>
+
+  <section id="outlook" class="outlook">
+    <button id="outlook-toggle" class="outlook-toggle"><span data-i18n="outlook"></span> <span class="chev">▾</span></button>
+    <div id="outlook-body" class="outlook-body" hidden></div>
+  </section>
+
+  <main id="map" aria-label="map"></main>
+
+  <div class="search">
+    <input id="search" type="search" data-i18n-ph="search" list="stream-list" autocomplete="off" />
+    <datalist id="stream-list"></datalist>
+  </div>
+
+  <div class="legend" id="legend">
+    <div class="row"><i class="sw l3"></i><span data-i18n="level3"></span></div>
+    <div class="row"><i class="sw l2"></i><span data-i18n="level2"></span></div>
+    <div class="row"><i class="sw l1"></i><span data-i18n="level1"></span></div>
+    <div class="row"><i class="sw l0"></i><span data-i18n="level0"></span></div>
+    <hr />
+    <div class="row"><i class="ln solid"></i><span data-i18n="conf3"></span></div>
+    <div class="row"><i class="ln mid"></i><span data-i18n="conf2"></span></div>
+    <div class="row"><i class="ln dash"></i><span data-i18n="conf1"></span></div>
+  </div>
+
+  <footer class="timebar">
+    <button id="btn-play" class="play" data-i18n-title="play">▶</button>
+    <div class="slider-wrap">
+      <div class="time-label"><strong id="time-label"></strong> <span id="time-conf" class="conf-pill"></span></div>
+      <input id="slider" type="range" min="0" max="71" value="0" step="1" />
+      <div id="risk-strip" class="risk-strip"></div>
+    </div>
+    <label class="radar-toggle"><input id="radar" type="checkbox" checked /> <span data-i18n="radar"></span></label>
+  </footer>
+
+  <section id="card" class="card" hidden aria-live="polite"></section>
+  <aside id="risks" class="risks"></aside>
+
+  <dialog id="dlg-info" class="dlg">
+    <h2 data-i18n="disclaimerTitle"></h2>
+    <p data-i18n="disclaimer"></p>
+    <p><a href="https://ims.gov.il/he/warnings" target="_blank" rel="noopener" data-i18n="official"></a></p>
+    <p class="small" data-i18n="method"></p>
+    <p class="small" data-i18n="sources"></p>
+    <p class="small" id="updated"></p>
+    <form method="dialog"><button class="primary" data-i18n="understood"></button></form>
+  </dialog>
+
+  <dialog id="dlg-push" class="dlg">
+    <h2 data-i18n="notifications"></h2>
+    <p id="push-status"></p>
+    <label class="check"><input type="checkbox" id="push-all" /> <span data-i18n="notifyAll"></span></label>
+    <ul id="push-list" class="push-list"></ul>
+    <div class="dlg-actions">
+      <button id="push-enable" class="primary" data-i18n="pushEnable"></button>
+      <form method="dialog"><button data-i18n="close"></button></form>
+    </div>
+  </dialog>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

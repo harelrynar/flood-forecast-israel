@@ -1,0 +1,254 @@
+// Fetch forecasts (+ observations when available), compute risk per stream,
+// write public/data/{streams.geojson,forecast.json,alerts.json}.
+// Env: IMS_TOKEN (optional), ENSEMBLE_MODELS (default icon_seamless),
+//      SITE_URL (optional, used as fallback when upstream APIs fail),
+//      ENSEMBLE_MAX_AGE_H (default 3: reuse cached ensemble runs younger than this),
+//      OPEN_METEO_API_KEY (optional, for the commercial endpoint)
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { cellCenter, haversineKm } from './lib/geo.mjs';
+import {
+  evaluateEnsemble, catchmentSeries, applyObservation, flowWindow, peakDischarge, lagHours,
+} from './lib/risk.mjs';
+import { fetchImsObservations } from './lib/ims.mjs';
+import { fetchRadarRain } from './lib/radar.mjs';
+import { existsSync } from 'node:fs';
+
+const HOURS = 72;
+const MODELS = process.env.ENSEMBLE_MODELS || 'icon_seamless';
+const KEY = process.env.OPEN_METEO_API_KEY;
+const ENS_URL = KEY ? 'https://customer-ensemble-api.open-meteo.com/v1/ensemble' : 'https://ensemble-api.open-meteo.com/v1/ensemble';
+const FC_URL = KEY ? 'https://customer-api.open-meteo.com/v1/forecast' : 'https://api.open-meteo.com/v1/forecast';
+const OUT = 'public/data';
+
+// Regions for the 7-day general outlook.
+const REGIONS = [
+  { id: 'north', he: 'צפון וגולן', en: 'North & Golan', lat: 32.95, lon: 35.5 },
+  { id: 'center', he: 'מרכז ושפלה', en: 'Center & Coast', lat: 32.08, lon: 34.85 },
+  { id: 'jerusalem', he: 'הרי ירושלים', en: 'Jerusalem hills', lat: 31.78, lon: 35.2 },
+  { id: 'judean', he: 'מדבר יהודה וים המלח', en: 'Judean Desert & Dead Sea', lat: 31.45, lon: 35.38 },
+  { id: 'negev', he: 'נגב', en: 'Negev', lat: 30.8, lon: 34.85 },
+  { id: 'arava', he: 'ערבה ואילת', en: 'Arava & Eilat', lat: 30.0, lon: 35.1 },
+];
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function getJson(url, tries = 4) {
+  for (let i = 0; ; i++) {
+    const res = await fetch(url);
+    if (res.ok) return res.json();
+    if (i >= tries - 1 || (res.status < 500 && res.status !== 429)) {
+      throw new Error(`${res.status} ${await res.text().catch(() => '')}`.slice(0, 300));
+    }
+    await sleep(2000 * 2 ** i);
+  }
+}
+const withKey = (u) => (KEY ? `${u}&apikey=${KEY}` : u);
+
+function nowHourUtc() {
+  const d = new Date();
+  d.setUTCMinutes(0, 0, 0);
+  return d;
+}
+
+const CACHE = '.cache/ensemble.json';
+const MAX_AGE_H = Number(process.env.ENSEMBLE_MAX_AGE_H || 3);
+
+/** Raw hourly ensemble precipitation per cell, cached between runs
+ *  (models update every 6h; this keeps us well inside free API limits). */
+async function rawEnsemble(cellIds) {
+  if (existsSync(CACHE)) {
+    const c = JSON.parse(await readFile(CACHE, 'utf8'));
+    const fresh = (Date.now() - Date.parse(c.fetchedAt)) / 3600e3 < MAX_AGE_H;
+    if (fresh && c.models === MODELS && cellIds.every((id) => c.cells[id])) {
+      console.log(`using cached ensemble from ${c.fetchedAt}`);
+      return c;
+    }
+  }
+  const cells = {};
+  for (let b = 0; b < cellIds.length; b += 50) {
+    const batch = cellIds.slice(b, b + 50);
+    const pts = batch.map(cellCenter);
+    const url = withKey(`${ENS_URL}?latitude=${pts.map((p) => p[0]).join(',')}&longitude=${pts.map((p) => p[1]).join(',')}` +
+      `&hourly=precipitation&models=${MODELS}&past_days=3&forecast_days=5&timezone=GMT`);
+    let res = await getJson(url);
+    if (!Array.isArray(res)) res = [res];
+    res.forEach((loc, k) => {
+      const series = {};
+      for (const [name, vals] of Object.entries(loc.hourly)) if (name.startsWith('precipitation')) series[name] = vals;
+      cells[batch[k]] = { time: loc.hourly.time, series };
+    });
+    await sleep(500);
+  }
+  const c = { fetchedAt: new Date().toISOString(), models: MODELS, cells };
+  await mkdir('.cache', { recursive: true });
+  await writeFile(CACHE, JSON.stringify(c));
+  console.log(`fetched ensemble for ${cellIds.length} cells`);
+  return c;
+}
+
+/** Slice raw ensemble from the current hour: cell -> {members, antecedent}. */
+function sliceEnsemble(raw, start) {
+  const out = new Map();
+  const startKey = start.toISOString().slice(0, 13) + ':00';
+  for (const [id, { time, series }] of Object.entries(raw.cells)) {
+    const i0 = time.indexOf(startKey);
+    if (i0 < 0) continue;
+    const members = [], past = [];
+    for (const vals of Object.values(series)) {
+      const fut = vals.slice(i0, i0 + HOURS).map((v) => v ?? 0);
+      if (fut.length < HOURS || vals.slice(i0, i0 + 24).every((v) => v == null)) continue;
+      members.push(fut);
+      past.push(vals.slice(Math.max(0, i0 - 72), i0).reduce((s, v) => s + (v ?? 0), 0));
+    }
+    const antecedent = past.length ? past.reduce((a, b) => a + b, 0) / past.length : 0;
+    out.set(id, { members, antecedent });
+  }
+  return out;
+}
+
+async function fetchOutlook() {
+  const url = withKey(`${FC_URL}?latitude=${REGIONS.map((r) => r.lat).join(',')}&longitude=${REGIONS.map((r) => r.lon).join(',')}` +
+    `&daily=precipitation_sum,precipitation_probability_max,weather_code,temperature_2m_max,temperature_2m_min&forecast_days=7&timezone=Asia%2FJerusalem`);
+  let res = await getJson(url);
+  if (!Array.isArray(res)) res = [res];
+  return REGIONS.map((r, i) => ({
+    id: r.id, he: r.he, en: r.en,
+    days: res[i].daily.time.map((d, j) => ({
+      date: d,
+      mm: res[i].daily.precipitation_sum[j],
+      pop: res[i].daily.precipitation_probability_max[j],
+      code: res[i].daily.weather_code[j],
+      tmax: res[i].daily.temperature_2m_max[j],
+      tmin: res[i].daily.temperature_2m_min[j],
+    })),
+  }));
+}
+
+/** Observed rain for a stream: blend of mean and max of nearby gauges. */
+function observedForStream(stations, cells) {
+  const centers = cells.map(cellCenter);
+  const near = stations.filter((s) => centers.some(([lat, lon]) => haversineKm([lon, lat], [s.lon, s.lat]) <= 8));
+  if (!near.length) return null;
+  const obs = { stations: near.map((s) => s.name) };
+  for (const w of ['h1', 'h3', 'h6', 'h24']) {
+    const vals = near.map((s) => s[w]).filter((v) => v != null);
+    if (!vals.length) continue;
+    const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+    obs[w] = Math.round((0.5 * mean + 0.5 * Math.max(...vals)) * 10) / 10;
+  }
+  return obs;
+}
+
+/** Radar rain over a stream's cells: blend of mean and max (mm). h3 uses
+ *  the 2h total, a lower bound, since only 2h of frames are available. */
+function radarForStream(radar, cells) {
+  const vals = cells.map((c) => radar.cells.get(c)).filter(Boolean);
+  if (!vals.length) return null;
+  const blend = (k) => {
+    const v = vals.map((x) => x[k]);
+    return Math.round((0.5 * v.reduce((a, b) => a + b, 0) / v.length + 0.5 * Math.max(...v)) * 10) / 10;
+  };
+  const h1 = blend('h1'), h2 = blend('h2');
+  return { source: 'radar', time: radar.time, h1, h2, h3: h2 };
+}
+
+async function fallback(reason) {
+  console.error('Upstream failure:', reason);
+  if (!process.env.SITE_URL) throw reason;
+  const base = process.env.SITE_URL.replace(/\/$/, '');
+  const prev = await getJson(`${base}/data/forecast.json`);
+  prev.stale = true;
+  prev.staleReason = String(reason).slice(0, 200);
+  await writeFile(`${OUT}/forecast.json`, JSON.stringify(prev));
+  await writeFile(`${OUT}/alerts.json`, JSON.stringify({ generated: prev.generated, alerts: [] }));
+  console.log('Wrote stale forecast from previous deployment');
+}
+
+async function main() {
+  await mkdir(OUT, { recursive: true });
+  const streams = JSON.parse(await readFile('data/streams.geojson', 'utf8'));
+
+  // Public geometry without internal fields.
+  const pub = {
+    type: 'FeatureCollection',
+    features: streams.features.map((f) => ({
+      type: 'Feature', id: f.id,
+      properties: { sid: f.properties.sid, he: f.properties.he, en: f.properties.en, km: f.properties.km, zone: f.properties.zone },
+      geometry: f.geometry,
+    })),
+  };
+  await writeFile(`${OUT}/streams.geojson`, JSON.stringify(pub));
+
+  const start = nowHourUtc();
+  const cellIds = [...new Set(streams.features.flatMap((f) => f.properties.cells))];
+  let ens, outlook;
+  try {
+    const [raw, ol] = await Promise.all([rawEnsemble(cellIds), fetchOutlook()]);
+    ens = sliceEnsemble(raw, start);
+    outlook = ol;
+  } catch (e) {
+    return fallback(e);
+  }
+
+  let stations = [];
+  let radar = null;
+  const sources = ['open-meteo-ensemble', 'osm'];
+  try {
+    radar = await fetchRadarRain(cellIds);
+    sources.push('rainviewer-radar');
+    const wet = [...radar.cells.values()].filter((c) => c.h1 >= 1).length;
+    console.log(`radar ${radar.time}: ${radar.frames} frames, ${wet} cells with >=1mm/h`);
+  } catch (e) { console.warn('Radar failed:', String(e)); }
+  if (process.env.IMS_TOKEN) {
+    try {
+      stations = await fetchImsObservations(process.env.IMS_TOKEN);
+      sources.push('ims-stations');
+      console.log(`IMS rain stations: ${stations.length}`);
+    } catch (e) { console.warn('IMS failed:', String(e)); }
+  }
+
+  const result = {};
+  const alerts = [];
+  for (const f of streams.features) {
+    const { sid, cells, zone, km, he, en } = f.properties;
+    const cellData = cells.map((c) => ens.get(c)).filter((d) => d && d.members.length);
+    if (!cellData.length) continue;
+    const nMembers = Math.min(...cellData.map((d) => d.members.length));
+    const members = [];
+    for (let m = 0; m < nMembers; m++) members.push(catchmentSeries(cellData.map((d) => d.members[m])));
+    const antecedent = cellData.reduce((s, d) => s + d.antecedent, 0) / cellData.length;
+    const r = evaluateEnsemble(members, zone, antecedent);
+    // Real-time rain: gauges (only with an IMS token) or radar estimate.
+    const obs = (stations.length && observedForStream(stations, cells)) || (radar && radarForStream(radar, cells));
+    if (obs) applyObservation(r, obs, zone, antecedent);
+    const win = flowWindow(r.level, km);
+    const peakI = Math.max(...r.p90);
+    const maxLv = Math.max(...r.level);
+    result[sid] = {
+      lv: r.level.join(''),
+      cf: r.conf.join(''),
+      pr: r.prob.map((p) => Math.round(p * 100)),
+      md: r.median,
+      p9: r.p90,
+      ant: Math.round(antecedent),
+      win,
+      lag: lagHours(km),
+      q: maxLv > 0 ? peakDischarge(peakI, km, zone, antecedent) : 0,
+      obs: r.observed || null,
+    };
+    const lv24 = Math.max(...r.level.slice(0, 24));
+    if (lv24 >= 2) {
+      const at = r.level.findIndex((l) => l >= 2);
+      alerts.push({ sid, he, en, zone, level: lv24, conf: r.conf[at], startHour: at, start: new Date(start.getTime() + at * 3600e3).toISOString() });
+    }
+  }
+
+  const generated = new Date().toISOString();
+  await writeFile(`${OUT}/forecast.json`, JSON.stringify({
+    generated, start: start.toISOString(), hours: HOURS, models: MODELS, sources, outlook, streams: result,
+    radarTime: radar?.time ?? null,
+  }));
+  await writeFile(`${OUT}/alerts.json`, JSON.stringify({ generated, alerts }));
+  console.log(`streams evaluated: ${Object.keys(result).length}, alerts(24h, >=moderate): ${alerts.length}`);
+}
+
+await main();

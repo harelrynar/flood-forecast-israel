@@ -1,0 +1,73 @@
+name: Update forecast and deploy
+
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'   # every 15 minutes (radar); ensemble is refetched every 3h
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+      - name: Restore ensemble cache
+        uses: actions/cache@v4
+        with:
+          path: .cache
+          key: ensemble-${{ github.run_id }}
+          restore-keys: ensemble-
+
+      - name: Build stream network if missing
+        run: test -f data/streams.geojson || node pipeline/build-streams.mjs
+
+      - name: Compute forecast
+        env:
+          IMS_TOKEN: ${{ secrets.IMS_TOKEN }}
+          OPEN_METEO_API_KEY: ${{ secrets.OPEN_METEO_API_KEY }}
+        run: node pipeline/update.mjs
+
+      - name: Build site
+        env:
+          BASE_PATH: /${{ github.event.repository.name }}/
+          VITE_PUSH_API: ${{ vars.PUSH_API }}
+          VITE_VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
+        run: npx vite build
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
+      - name: Send push alerts
+        env:
+          PUSH_API: ${{ vars.PUSH_API }}
+          VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
+          PUSH_ADMIN_TOKEN: ${{ secrets.PUSH_ADMIN_TOKEN }}
+        run: node pipeline/notify.mjs

@@ -1,0 +1,95 @@
+export type Lang = 'he' | 'en';
+const dict = {
+  he: {
+    title: 'תחזית שטפונות',
+    subtitle: 'נחלים בישראל · 72 שעות',
+    now: 'עכשיו',
+    level0: 'ללא סיכון צפוי', level1: 'מעקב', level2: 'סיכון בינוני', level3: 'סיכון גבוה',
+    conf1: 'ביטחון נמוך', conf2: 'ביטחון בינוני', conf3: 'ביטחון גבוה',
+    conf1d: 'תחזית עקרונית (מעבר ל-24 שעות או אי-הסכמה בין המודלים)',
+    conf2d: 'תחזית לטווח קצר שהמודלים מסכימים עליה',
+    conf3d: 'מבוסס על גשם שנמדד במכ"ם בשעתיים האחרונות',
+    radar: 'מכ"ם גשם', legend: 'מקרא', outlook: 'תחזית כללית לשבוע',
+    outlookNote: 'ימים 4–7 לרקע בלבד. מפת השטפונות מוגבלת ל-72 שעות.',
+    topRisks: 'נחלים בסיכון ב-72 השעות הקרובות', noRisks: 'לא צפויים שטפונות ב-72 השעות הקרובות',
+    flowWindow: 'זרימה צפויה במורד הנחל', from: 'מ-', to: 'עד', lag: 'זמן הגעה משוער מהאגן העליון',
+    hours: 'שעות', peakQ: 'ספיקת שיא משוערת', estimate: 'הערכה גסה', prob: 'הסתברות',
+    rainChart: 'גשם שעתי צפוי באגן (מ"מ)', median: 'חציון', p90: 'תרחיש רטוב (90%)',
+    antecedent: 'גשם ב-72 השעות האחרונות', mm: 'מ"מ', observed: 'גשם שנמדד בתחנות סמוכות',
+    length: 'אורך', km: 'ק"מ', maxIn72: 'שיא ב-72 שעות',
+    zone_arid: 'אזור מדברי', zone_semiarid: 'אזור צחיח-למחצה', zone_mediterranean: 'אזור ים-תיכוני',
+    follow: 'קבל התראות על הנחל', unfollow: 'הפסק התראות', share: 'שתף',
+    notifyAll: 'התראה על כל סיכון בינוני ומעלה בארץ', notifications: 'התראות',
+    pushUnsupported: 'הדפדפן לא תומך בהתראות. באייפון יש להוסיף את האתר למסך הבית קודם.',
+    pushNotConfigured: 'התראות פוש יופעלו בקרוב.',
+    pushDenied: 'ההתראות חסומות בהגדרות הדפדפן.',
+    pushOn: 'ההתראות פעילות', pushEnable: 'הפעל התראות',
+    updated: 'עודכן', stale: 'הנתונים לא עודכנו בזמן: מוצגת התחזית הקודמת', demo: 'נתוני הדגמה בלבד',
+    disclaimerTitle: 'לפני שמתחילים',
+    disclaimer: 'זו אינה מערכת התרעה רשמית. התחזית מחושבת אוטומטית ממודלים מטאורולוגיים ועלולה לטעות, במיוחד מעבר ל-24 שעות. שטפון יכול להגיע מגשם שירד רחוק ממך, גם בשמיים בהירים. לפני יציאה לנחלים בדקו את התחזיות וההתרעות הרשמיות של השירות המטאורולוגי, ואל תיכנסו לנחל זורם. בחירום: 100 / 101 / 102.',
+    official: 'התרעות רשמיות של השירות המטאורולוגי', understood: 'הבנתי',
+    about: 'אודות ומקורות', play: 'הפעל', pause: 'עצור', close: 'סגור', search: 'חיפוש נחל',
+    sources: 'מקורות (כולם חינמיים): תחזית אנסמבל Open-Meteo (מודל ICON של שירות מזג האוויר הגרמני), מכ"ם גשם RainViewer, רשת נחלים OpenStreetMap. ספיקות הן הערכה ממודל, לא מדידה.',
+    method: 'שיטה: לכל נחל מחושב הגשם הצפוי באגן לכל אחד מעשרות תרחישי האנסמבל, ומושווה לספי גשם (1, 3, 6 ו-24 שעות) לפי אזור אקלים ורטיבות הקרקע. הרמה המוצגת היא הגבוהה ביותר שלפחות 30% מהתרחישים מגיעים אליה.',
+    radarTime: 'מכ"ם', install: 'התקן אפליקציה', h1: 'שעה אחרונה', h2: 'שעתיים', h3: '3 שעות', h24: '24 שעות', observedRadar: 'גשם שנמדד במכ"ם',
+  },
+  en: {
+    title: 'Flood Forecast',
+    subtitle: 'Israel streams · 72 hours',
+    now: 'Now',
+    level0: 'No expected risk', level1: 'Watch', level2: 'Moderate risk', level3: 'High risk',
+    conf1: 'Low confidence', conf2: 'Medium confidence', conf3: 'High confidence',
+    conf1d: 'General outlook (beyond 24h or models disagree)',
+    conf2d: 'Short-range forecast with model agreement',
+    conf3d: 'Based on radar-measured rain in the last 2 hours',
+    radar: 'Rain radar', legend: 'Legend', outlook: '7-day outlook',
+    outlookNote: 'Days 4–7 for context only. The flood map covers 72 hours.',
+    topRisks: 'Streams at risk in the next 72 hours', noRisks: 'No floods expected in the next 72 hours',
+    flowWindow: 'Expected flow downstream', from: 'from', to: 'to', lag: 'Estimated travel time from upper basin',
+    hours: 'hours', peakQ: 'Estimated peak discharge', estimate: 'rough estimate', prob: 'Probability',
+    rainChart: 'Hourly basin rainfall (mm)', median: 'Median', p90: 'Wet scenario (90%)',
+    antecedent: 'Rain in the past 72h', mm: 'mm', observed: 'Rain measured at nearby gauges',
+    length: 'Length', km: 'km', maxIn72: '72h peak',
+    zone_arid: 'Desert zone', zone_semiarid: 'Semi-arid zone', zone_mediterranean: 'Mediterranean zone',
+    follow: 'Get alerts for this stream', unfollow: 'Stop alerts', share: 'Share',
+    notifyAll: 'Alert me on any moderate+ risk nationwide', notifications: 'Alerts',
+    pushUnsupported: 'This browser does not support notifications. On iPhone, add the site to the Home Screen first.',
+    pushNotConfigured: 'Push alerts are coming soon.',
+    pushDenied: 'Notifications are blocked in browser settings.',
+    pushOn: 'Alerts are on', pushEnable: 'Enable alerts',
+    updated: 'Updated', stale: 'Data is late: showing the previous forecast', demo: 'Demo data only',
+    disclaimerTitle: 'Before you start',
+    disclaimer: 'This is not an official warning system. Forecasts are computed automatically from weather models and can be wrong, especially beyond 24 hours. A flash flood can arrive from rain that fell far away, even under clear skies. Before hiking in streams, check the official Israel Meteorological Service forecasts and warnings, and never enter a flowing stream. Emergency: 100 / 101 / 102.',
+    official: 'Official IMS warnings', understood: 'Got it',
+    about: 'About & sources', play: 'Play', pause: 'Pause', close: 'Close', search: 'Find a stream',
+    sources: 'Sources (all free): Open-Meteo ensemble forecast (DWD ICON model), RainViewer rain radar, OpenStreetMap stream network. Discharge values are model estimates, not measurements.',
+    method: 'Method: for each stream, basin rainfall is computed for each of dozens of ensemble scenarios and compared with rainfall thresholds (1, 3, 6 and 24 h) set by climate zone and soil wetness. The level shown is the highest one reached by at least 30% of scenarios.',
+    radarTime: 'Radar', install: 'Install app', h1: 'last 1h', h2: '2h', h3: '3h', h24: '24h', observedRadar: 'Radar-measured rain',
+  },
+} as const;
+
+export type Key = keyof typeof dict.he;
+let lang: Lang = (new URLSearchParams(location.search).get('lang') as Lang) ||
+  (localStorage.getItem('lang') as Lang) || (navigator.language.startsWith('en') ? 'en' : 'he');
+if (lang !== 'he' && lang !== 'en') lang = 'he';
+
+export const getLang = () => lang;
+export function setLang(l: Lang) { lang = l; localStorage.setItem('lang', l); applyDir(); }
+export const t = (k: Key) => dict[lang][k];
+export function applyDir() {
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === 'he' ? 'rtl' : 'ltr';
+  document.querySelectorAll<HTMLElement>('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n as Key); });
+  document.querySelectorAll<HTMLElement>('[data-i18n-title]').forEach((el) => { el.title = t(el.dataset.i18nTitle as Key); el.setAttribute('aria-label', el.title); });
+  document.querySelectorAll<HTMLInputElement>('[data-i18n-ph]').forEach((el) => { el.placeholder = t(el.dataset.i18nPh as Key); });
+}
+const TZ = 'Asia/Jerusalem';
+export function fmtTime(d: Date, withDay = true) {
+  return new Intl.DateTimeFormat(lang === 'he' ? 'he-IL' : 'en-GB', {
+    timeZone: TZ, hour: '2-digit', minute: '2-digit', ...(withDay ? { weekday: 'short' } : {}),
+  }).format(d);
+}
+export function fmtDay(iso: string) {
+  return new Intl.DateTimeFormat(lang === 'he' ? 'he-IL' : 'en-GB', { timeZone: TZ, weekday: 'short', day: 'numeric' }).format(new Date(iso + 'T12:00:00Z'));
+}
+export const streamName = (p: { he: string; en: string }) => (lang === 'en' && p.en ? p.en : p.he);

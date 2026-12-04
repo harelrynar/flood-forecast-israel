@@ -1,0 +1,26 @@
+{
+  "name": "flood-forecast-israel",
+  "version": "1.0.0",
+  "description": "Flood forecast map for Israeli streams, 72 hours ahead",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p . && vite build",
+    "preview": "vite preview",
+    "test": "node --test test/*.test.mjs",
+    "demo": "node pipeline/demo.mjs",
+    "update": "node pipeline/update.mjs",
+    "streams": "node pipeline/build-streams.mjs"
+  },
+  "devDependencies": {
+    "@types/geojson": "^7946.0.16",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
+  },
+  "dependencies": {
+    "maplibre-gl": "^6.20.0",
+    "pngjs": "^7.0.0",
+    "web-push": "^4.0.0"
+  },
+  "private": true,
+  "type": "module"
+}
