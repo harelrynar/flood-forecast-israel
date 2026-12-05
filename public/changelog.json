@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.5.0",
+    "date": "2026-12-05",
+    "he": ["מפת בסיס טופוגרפית בעברית (מפת שבילי ישראל): תבליט, יישובים, מספרי כבישים ושבילים"],
+    "en": ["Topographic basemap (Israel Hiking Map): relief, settlements, road numbers and trails"]
+  },
+  {
     "version": "1.4.4",
     "date": "2026-12-05",
     "he": ["סטטיסטיקת שימוש אנונימית (Umami, בלי עוגיות) כדי לשפר את האפליקציה"],

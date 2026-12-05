@@ -40,10 +40,20 @@ applyDir();
 ($('legend') as HTMLDetailsElement).open = !isMobile();
 $('btn-lang').textContent = getLang() === 'he' ? 'EN' : 'עב';
 
+// Basemap: Israel Hiking Map topographic tiles (OSM data, Hebrew or English labels,
+// settlements, road numbers, hillshade). © Israel Hiking, CC BY-NC-SA 3.0 (non-commercial).
+const GLYPHS = 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf';
+const TOPO: maplibregl.StyleSpecification = {
+  version: 8, glyphs: GLYPHS,
+  sources: { topo: { type: 'raster', tileSize: 256, minzoom: 7, maxzoom: 16,
+    tiles: [`https://israelhiking.osm.org.il/${getLang() === 'en' ? 'English' : 'Hebrew'}/Tiles/{z}/{x}/{y}.png`],
+    attribution: '<a href="https://israelhiking.osm.org.il" target="_blank" rel="noopener">© Israel Hiking</a> (CC BY-NC-SA 3.0) · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>' } },
+  layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#eef2f5' } }, { id: 'topo', type: 'raster', source: 'topo' }],
+};
 const map = new maplibregl.Map({
   container: 'map',
-  style: 'https://tiles.openfreemap.org/styles/positron',
-  center: [35.0, 31.35], zoom: 6.6, minZoom: 5.5, maxZoom: 15,
+  style: TOPO,
+  center: [35.0, 31.35], zoom: 7, minZoom: 7, maxZoom: 16,
   maxBounds: [[32.5, 28.8], [37.5, 34.2]],
   attributionControl: { compact: true },
   maxPitch: 0, pitchWithRotate: false, dragRotate: false, touchPitch: false,
@@ -54,7 +64,7 @@ map.keyboard.disableRotation();
 // If the basemap is unreachable, fall back to a plain background so the
 // stream layers still work.
 const BLANK: maplibregl.StyleSpecification = { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#eef2f5' } }],
-  glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf' };
+  glyphs: GLYPHS };
 // Only give up on the basemap when its style fails to load, or after a long wait.
 let styleOk = false;
 const fallbackStyle = () => { if (!styleOk) { styleOk = true; map.setStyle(BLANK); } };
@@ -619,6 +629,7 @@ function addSatellite() {
 function applyBasemap() {
   addSatellite();
   map.setLayoutProperty('sat', 'visibility', satellite ? 'visible' : 'none');
+  if (map.getLayer('topo')) map.setLayoutProperty('topo', 'visibility', satellite ? 'none' : 'visible');
   map.setPaintProperty('streams-label', 'text-color', satellite ? '#ffffff' : '#0f3d5e');
   map.setPaintProperty('streams-label', 'text-halo-color', satellite ? '#000000' : '#ffffff');
   const btn = $('btn-basemap');
