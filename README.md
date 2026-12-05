@@ -71,7 +71,7 @@ npm test
 
 ## סטטיסטיקת שימוש (Umami)
 
-האפליקציה טוענת את Umami רק אם הוגדרו שני משתני מאגר ב-GitHub (Settings → Secrets and variables → Actions → Variables):
+האפליקציה שולחת ל-Umami Cloud, לאתר ששותף עם אפליקציות אחרות ב-harelrynar.github.io (מסננים לפי הנתיב `/flood-forecast-israel/` או לפי התגית `flood`). אפשר להחליף את האתר בשני משתני מאגר ב-GitHub (Settings → Secrets and variables → Actions → Variables):
 - `UMAMI_SRC`: כתובת הסקריפט, ב-Umami Cloud: `https://cloud.umami.is/script.js`
 - `UMAMI_ID`: מזהה האתר (Website ID) מהגדרות האתר ב-Umami
 
