@@ -55,6 +55,7 @@ const map = new maplibregl.Map({
 // Pan and zoom only: no rotation or tilt.
 map.touchZoomRotate.disableRotation();
 map.keyboard.disableRotation();
+(window as unknown as { __map: maplibregl.Map }).__map = map; // for debugging from the console
 // If the basemap is unreachable, fall back to a plain background so the
 // stream layers still work.
 const BLANK: maplibregl.StyleSpecification = { version: 8, sources: {}, layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#eef2f5' } }],
