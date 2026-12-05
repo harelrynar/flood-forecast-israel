@@ -1,0 +1,34 @@
+name: Daily flood reports and verification (Nov-May)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 19 * 1-5,11,12 *'   # 21:00 Israel (winter time), November to May
+
+permissions:
+  contents: write
+
+concurrency:
+  group: reports
+  cancel-in-progress: false
+
+jobs:
+  reports:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node pipeline/reports.mjs
+        env:
+          SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add history
+          git diff --cached --quiet && exit 0
+          git commit -m "Daily flood reports and forecast verification"
+          for i in 1 2 3; do git pull --rebase -q && git push && break; sleep 10; done

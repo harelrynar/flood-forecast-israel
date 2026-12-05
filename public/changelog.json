@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.4.0",
+    "date": "2026-12-05",
+    "he": ["נחל שצפוי בו שיטפון נצבע מראש: אדום אם השיטפון צפוי ב-6 השעות הקרובות, כתום אם בעוד 6 עד 12 שעות", "שיטפונות שדווחו בחדשות מסומנים במפה, בכרטיס הנחל וברשימה", "בדיקה יומית (נובמבר עד מאי) של דיווחי שיטפונות מול התחזית, ותוצאות בדיקת האמינות במסך המידע"],
+    "en": ["Streams with a flood coming are painted ahead of time: red within 6 hours, orange in 6 to 12 hours", "Floods reported in the news are marked on the map, in the stream card and in the list", "Daily check (November to May) of flood reports against the forecast, with the results in the info screen"]
+  },
+  {
     "version": "1.3.2",
     "date": "2026-12-05",
     "he": ["שיטפון שצפוי ב-12 השעות הקרובות מסומן בביטחון גבוה ומופיע ראשון ברשימה", "כל שמות הנחלים בעברית", "רשימת הנחלים מתעדכנת באפליקציה מיד כשנוספים נחלים"],

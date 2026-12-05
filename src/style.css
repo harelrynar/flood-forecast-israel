@@ -169,3 +169,11 @@ body.has-banner { --top: 92px; }
   .time-label { flex-wrap: nowrap; gap: 6px; }
   .conf-pill { font-size: 10px; padding: 1px 5px; }
 }
+.sw.soon2 { background: #e8001c; box-shadow: 0 0 6px 2px rgba(255,31,61,.6); }
+.sw.soon1 { background: #f26b0f; box-shadow: 0 0 6px 2px rgba(255,138,31,.6); }
+.reports-box { background: #eef2fa; border: 1px solid #c9d4ea; border-radius: 12px; padding: 8px 10px; margin: 8px 0; }
+.reports-box ul { list-style: none; margin: 4px 0; padding: 0; }
+.reports-box li { margin: 4px 0; line-height: 1.35; }
+.reports-box a { color: #1f3b73; font-weight: 600; text-decoration: none; }
+.reports-box .small { display: block; }
+.sw.rep { background: #1f3b73; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #1f3b73; }

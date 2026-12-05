@@ -12,10 +12,20 @@ import type { Forecast, StreamProps } from './types';
 const BASE = import.meta.env.BASE_URL;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const LV_COLORS = ['#8fb3cf', '#f2c230', '#f07f1d', '#c4122f'];
+const SOON_COLORS = ['', '#f26b0f', '#e8001c'];
 
 let fc: Forecast;
 let streams: GeoJSON.FeatureCollection<GeoJSON.MultiLineString, StreamProps>;
 let streamsVer = '';
+type Report = { name: string; sids: string[]; title: string; link: string; source: string; time: string };
+type Season = { start: string; updated: string; reports: number; hit: number; partial: number; miss: number; unknown: number; falseAlarms: number };
+let reports: { recent: Report[]; season: Season | null } = { recent: [], season: null };
+const REPORT_SHOW_H = 48;
+/** News reports of a flood on this stream in the last 48 hours, newest first. */
+function reportsFor(sid: string): Report[] {
+  return reports.recent.filter((r) => r.sids.includes(sid) && Date.now() - Date.parse(r.time) < REPORT_SHOW_H * 3600e3)
+    .sort((a, b) => b.time.localeCompare(a.time));
+}
 let hour = 0;
 let selected: string | null = new URLSearchParams(location.search).get('stream');
 let playing: number | null = null;
@@ -64,6 +74,7 @@ async function loadData(force = false) {
     streamsVer = sv;
   }
   fc = f;
+  reports = await fetch(`${BASE}data/reports.json?v=${v}`).then((r) => r.json()).catch(() => null) || { recent: [], season: null };
   // Hour 0 = the current hour (forecast may be up to an hour old).
   const offset = Math.max(0, Math.floor((Date.now() - Date.parse(fc.start)) / 3600e3));
   hour = Math.min(offset, fc.hours - 1);
@@ -98,8 +109,25 @@ function labelPoint(f: GeoJSON.Feature<GeoJSON.MultiLineString, StreamProps>): [
 }
 function tagsData(): GeoJSON.FeatureCollection {
   return { type: 'FeatureCollection', features: streams.features
-    .filter((f) => levelAt(f.properties.sid, hour) >= 2)
-    .map((f) => ({ type: 'Feature', properties: { name: streamName(f.properties), lv: levelAt(f.properties.sid, hour) }, geometry: { type: 'Point', coordinates: labelPoint(f) } })) };
+    .filter((f) => levelAt(f.properties.sid, hour) >= 2 || soonAt(f.properties.sid) > 0)
+    .map((f) => ({ type: 'Feature', properties: { name: streamName(f.properties), lv: Math.max(levelAt(f.properties.sid, hour), soonAt(f.properties.sid) + 1) }, geometry: { type: 'Point', coordinates: labelPoint(f) } })) };
+}
+
+/**
+ * Streams with a flood expected soon are painted ahead of time, until the slider reaches the flood:
+ * 2 = red (within SOON_RED_H hours), 1 = orange (within IMMINENT_H hours), 0 = normal colors.
+ */
+const SOON_RED_H = 6;
+function soonAt(sid: string): number {
+  const imm = imminentIn(sid);
+  if (imm == null || levelAt(sid, hour) >= 2 || hour > nowIdx() + imm) return 0;
+  return imm <= SOON_RED_H ? 2 : 1;
+}
+
+function reportsData(): GeoJSON.FeatureCollection {
+  const sids = new Set(reports.recent.filter((r) => Date.now() - Date.parse(r.time) < REPORT_SHOW_H * 3600e3).flatMap((r) => r.sids));
+  return { type: 'FeatureCollection', features: streams.features.filter((f) => sids.has(f.properties.sid))
+    .map((f) => ({ type: 'Feature', properties: { sid: f.properties.sid, label: t('reported') }, geometry: { type: 'Point', coordinates: labelPoint(f) } })) };
 }
 
 function styledData() {
@@ -108,27 +136,29 @@ function styledData() {
     features: streams.features.map((f) => ({
       ...f,
       properties: { ...f.properties, lv: levelAt(f.properties.sid, hour), cf: confAt(f.properties.sid, hour), sel: f.properties.sid === selected ? 1 : 0,
-        imm: imminentIn(f.properties.sid) != null ? 1 : 0, name: streamName(f.properties) },
+        imm: imminentIn(f.properties.sid) != null ? 1 : 0, soon: soonAt(f.properties.sid), name: streamName(f.properties) },
     })),
   } as GeoJSON.FeatureCollection;
 }
 
 function addLayers() {
   map.addSource('streams', { type: 'geojson', data: styledData(), promoteId: 'sid' });
-  const color = ['match', ['get', 'lv'], 1, LV_COLORS[1], 2, LV_COLORS[2], 3, LV_COLORS[3], LV_COLORS[0]] as any;
-  const width = ['interpolate', ['linear'], ['zoom'], 6, ['+', 0.8, ['*', ['get', 'lv'], 1.2]], 11, ['+', 2, ['*', ['get', 'lv'], 2]]] as any;
+  const color = ['match', ['get', 'soon'], 2, SOON_COLORS[2], 1, SOON_COLORS[1],
+    ['match', ['get', 'lv'], 1, LV_COLORS[1], 2, LV_COLORS[2], 3, LV_COLORS[3], LV_COLORS[0]]] as any;
+  const wlv = ['max', ['get', 'lv'], ['*', ['get', 'soon'], 1.25]];
+  const width = ['interpolate', ['linear'], ['zoom'], 6, ['+', 0.8, ['*', wlv, 1.2]], 11, ['+', 2, ['*', wlv, 2]]] as any;
   const opacity = ['match', ['get', 'cf'], 3, 1, 2, 0.85, 0.6] as any;
   map.addLayer({ id: 'streams-sel', type: 'line', source: 'streams', filter: ['==', ['get', 'sel'], 1],
     paint: { 'line-color': '#1b75bb', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 7, 11, 12], 'line-opacity': 0.35 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
   map.addLayer({ id: 'streams-casing', type: 'line', source: 'streams', filter: ['==', ['get', 'lv'], 3],
     paint: { 'line-color': '#4a0010', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 6.4, 11, 10] }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
-  map.addLayer({ id: 'streams-solid', type: 'line', source: 'streams', filter: ['any', ['==', ['get', 'cf'], 3], ['==', ['get', 'cf'], 2], ['==', ['get', 'lv'], 0]],
+  map.addLayer({ id: 'streams-solid', type: 'line', source: 'streams', filter: ['any', ['==', ['get', 'cf'], 3], ['==', ['get', 'cf'], 2], ['==', ['get', 'lv'], 0], ['>', ['get', 'soon'], 0]],
     paint: { 'line-color': color, 'line-width': width, 'line-opacity': opacity }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
-  map.addLayer({ id: 'streams-dashed', type: 'line', source: 'streams', filter: ['all', ['==', ['get', 'cf'], 1], ['>', ['get', 'lv'], 0]],
+  map.addLayer({ id: 'streams-dashed', type: 'line', source: 'streams', filter: ['all', ['==', ['get', 'cf'], 1], ['>', ['get', 'lv'], 0], ['==', ['get', 'soon'], 0]],
     paint: { 'line-color': color, 'line-width': width, 'line-opacity': opacity, 'line-dasharray': [2, 1.5] } });
   // Pulsing glow under streams expected to flood within the next hours.
   map.addLayer({ id: 'streams-imminent', type: 'line', source: 'streams', filter: ['==', ['get', 'imm'], 1],
-    paint: { 'line-color': '#ff1f3d', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 10, 11, 18], 'line-blur': 4, 'line-opacity': 0.5 },
+    paint: { 'line-color': ['match', ['get', 'soon'], 1, '#ff8a1f', '#ff1f3d'], 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 10, 11, 18], 'line-blur': 4, 'line-opacity': 0.5 },
     layout: { 'line-cap': 'round', 'line-join': 'round' } }, 'streams-casing');
   // Name tags on streams at moderate+ risk at the selected hour (all zooms).
   // Point labels: OSM streams are many short parts, too short for line labels.
@@ -137,6 +167,13 @@ function addLayers() {
     layout: { 'text-field': ['get', 'name'], 'text-size': 12.5, 'text-font': ['Noto Sans Regular'], 'text-anchor': 'bottom', 'text-offset': [0, -0.4],
       'text-allow-overlap': false, 'text-padding': 1, 'symbol-sort-key': ['-', 0, ['get', 'lv']] },
     paint: { 'text-color': '#ffffff', 'text-halo-color': ['match', ['get', 'lv'], 3, '#9e0f26', '#c0560c'], 'text-halo-width': 2.5 } });
+  // Streams with a flood reported in the news in the last 48 hours.
+  map.addSource('reports', { type: 'geojson', data: reportsData() });
+  map.addLayer({ id: 'reports', type: 'circle', source: 'reports',
+    paint: { 'circle-radius': 7, 'circle-color': '#1f3b73', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } });
+  map.addLayer({ id: 'reports-label', type: 'symbol', source: 'reports',
+    layout: { 'text-field': ['get', 'label'], 'text-size': 11, 'text-font': ['Noto Sans Regular'], 'text-anchor': 'top', 'text-offset': [0, 0.8] },
+    paint: { 'text-color': '#1f3b73', 'text-halo-color': '#fff', 'text-halo-width': 1.5 } });
   map.addLayer({ id: 'streams-hit', type: 'line', source: 'streams', paint: { 'line-color': '#000', 'line-opacity': 0, 'line-width': 16 } });
   map.addLayer({ id: 'streams-label', type: 'symbol', source: 'streams', minzoom: 9, filter: ['<', ['get', 'lv'], 2],
     layout: { 'symbol-placement': 'line', 'text-field': ['get', getLang() === 'en' ? 'en' : 'he'], 'text-size': 12, 'text-font': ['Noto Sans Regular'] },
@@ -157,6 +194,8 @@ function addLayers() {
     const box: [maplibregl.PointLike, maplibregl.PointLike] = [[e.point.x - pad, e.point.y - pad], [e.point.x + pad, e.point.y + pad]];
     const pt = map.queryRenderedFeatures(box, { layers: ['points'] })[0];
     if (pt) { selectPoint(pt.properties.id as string); return; }
+    const rp = map.queryRenderedFeatures(box, { layers: ['reports'] })[0];
+    if (rp) { select(rp.properties.sid as string, false); return; }
     const f = map.queryRenderedFeatures(e.point, { layers: ['streams-hit'] })[0] as MapGeoJSONFeature | undefined;
     if (f) { select(f.properties.sid as string); return; }
     closeCards();
@@ -210,6 +249,7 @@ function updateRain() {
 function refresh() {
   updateRain();
   (map.getSource('tags') as GeoJSONSource | undefined)?.setData(tagsData());
+  (map.getSource('reports') as GeoJSONSource | undefined)?.setData(reportsData());
   (map.getSource('streams') as GeoJSONSource | undefined)?.setData(styledData());
   const d = new Date(Date.parse(fc.start) + hour * 3600e3);
   const isNow = hour === Math.max(0, Math.floor((Date.now() - Date.parse(fc.start)) / 3600e3));
@@ -275,6 +315,7 @@ function renderRiskSheet() {
     <h2>${t('topRisks')}</h2>
     <div class="meta">${list.length ? `${list.length} ${t('streamsAtRisk')}` : t('noRisks')}</div>
     ${soonHtml}
+    ${reportedHtml()}
     ${groups.map((g) => `<div class="group-h"><i class="dot l${g.lv}"></i> ${t(`level${g.lv}` as Key)} (${g.items.length})</div>
       <ul class="nearby">${g.items.map((x) => `<li><button data-sid="${x.p.sid}"><span class="nm">${streamName(x.p)}</span>
         <span class="small">${fmtTime(new Date(startMs + x.first * 3600e3))}</span></button></li>`).join('')}</ul>`).join('')}`;
@@ -282,6 +323,31 @@ function renderRiskSheet() {
   card.scrollTop = 0;
   card.querySelector('.close')!.addEventListener('click', closeCards);
   bindNearby(card);
+}
+
+function reportsHtml(sid: string) {
+  const rs = reportsFor(sid);
+  if (!rs.length) return '';
+  return `<div class="reports-box"><div class="group-h">📰 ${t('reportsTitle')}</div><ul>${rs.slice(0, 3).map((r) =>
+    `<li><a href="${escapeHtml(r.link)}" target="_blank" rel="noopener">${escapeHtml(r.title)}</a>
+      <span class="small">${escapeHtml(r.source)} · ${fmtTime(new Date(r.time))}</span></li>`).join('')}</ul>
+    <div class="small">${t('reportsNote')}</div></div>`;
+}
+
+function reportedHtml() {
+  const seen = new Set<string>();
+  const items: { sid: string; name: string; time: string }[] = [];
+  for (const r of [...reports.recent].sort((a, b) => b.time.localeCompare(a.time))) {
+    if (Date.now() - Date.parse(r.time) >= REPORT_SHOW_H * 3600e3) continue;
+    const f = streams.features.find((x) => r.sids.includes(x.properties.sid));
+    if (!f || seen.has(r.name)) continue;
+    seen.add(r.name);
+    items.push({ sid: f.properties.sid, name: streamName(f.properties), time: r.time });
+  }
+  if (!items.length) return '';
+  return `<div class="group-h">📰 ${t('reportsTitle')} (${items.length})</div>
+    <ul class="nearby">${items.map((x) => `<li><button data-sid="${x.sid}"><span class="nm">${x.name}</span>
+      <span class="small">${fmtTime(new Date(x.time))}</span></button></li>`).join('')}</ul>`;
 }
 
 function renderCard() {
@@ -321,6 +387,7 @@ function renderCard() {
     <div class="badges"><span class="badge l${lv}">${t(`level${lv}` as Key)}</span>
       <span class="conf-pill c${cf}" title="${t(`conf${cf}d` as Key)}">${t(`conf${cf}` as Key)}</span></div>
     <div class="small">${t(`conf${cf}d` as Key)}</div>
+    ${reportsHtml(p.sid)}
     <div class="stats">${stats}</div>
     <div class="chart-title">${t('rainChart')}</div>
     <div class="chart">${rainChart(s.md.slice(from), s.p9.slice(from), s.lv.slice(from), s.cf.slice(from), hour - from, startMs + from * 3600e3, getLang() === 'he')}</div>
@@ -751,6 +818,10 @@ function renderMeta() {
   else if (fc.stale || Date.now() - Date.parse(fc.generated) > 3 * 3600e3) { banner.textContent = `⚠ ${t('stale')}`; banner.hidden = false; }
   document.body.classList.toggle('has-banner', !banner.hidden);
   $('updated').textContent = `${t('updated')}: ${fmtTime(new Date(fc.generated))}`;
+  const se = reports.season, judged = se ? se.hit + se.partial + se.miss : 0;
+  $('verification').textContent = !se ? '' : judged
+    ? t('verification').replace('{n}', String(judged)).replace('{hit}', String(se.hit)).replace('{partial}', String(se.partial)).replace('{miss}', String(se.miss))
+    : t('verificationNone');
 }
 
 // ---------- boot ----------

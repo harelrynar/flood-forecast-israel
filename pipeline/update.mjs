@@ -201,6 +201,18 @@ async function fallback(reason) {
   console.log('Wrote stale forecast from previous deployment');
 }
 
+/** Flood reports from the last 3 days and this season's verification, from history/ (daily job). */
+async function publishReports() {
+  const read = async (p) => { try { return JSON.parse(await readFile(p, 'utf8')); } catch { return null; } };
+  const reports = (await read('history/reports.json')) || [];
+  const ver = await read('history/verification.json');
+  const since = Date.now() - 72 * 3600e3;
+  await writeFile(`${OUT}/reports.json`, JSON.stringify({
+    recent: reports.filter((r) => Date.parse(r.time) >= since).map(({ id, ...r }) => r),
+    season: ver ? { start: ver.season, updated: ver.updated, ...ver.summary, zones: undefined, suggestions: undefined } : null,
+  }));
+}
+
 async function main() {
   await mkdir(OUT, { recursive: true });
   const streams = JSON.parse(await readFile('data/streams.geojson', 'utf8'));
@@ -217,6 +229,7 @@ async function main() {
   const pubJson = JSON.stringify(pub);
   streamsVer = createHash('sha1').update(pubJson).digest('hex').slice(0, 10);
   await writeFile(`${OUT}/streams.geojson`, pubJson);
+  await publishReports();
 
   const start = nowHourUtc();
   const cellIds = [...new Set(streams.features.flatMap((f) => f.properties.cells))];
