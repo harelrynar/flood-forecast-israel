@@ -12,7 +12,7 @@ import type { Forecast, StreamProps } from './types';
 const BASE = import.meta.env.BASE_URL;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const LV_COLORS = ['#8fb3cf', '#f2c230', '#f07f1d', '#c4122f'];
-const SOON_COLORS = ['', '#f26b0f', '#e8001c'];
+const RED = '#e8001c';
 
 let fc: Forecast;
 let streams: GeoJSON.FeatureCollection<GeoJSON.MultiLineString, StreamProps>;
@@ -110,18 +110,17 @@ function labelPoint(f: GeoJSON.Feature<GeoJSON.MultiLineString, StreamProps>): [
 function tagsData(): GeoJSON.FeatureCollection {
   return { type: 'FeatureCollection', features: streams.features
     .filter((f) => levelAt(f.properties.sid, hour) >= 2 || soonAt(f.properties.sid) > 0)
-    .map((f) => ({ type: 'Feature', properties: { name: streamName(f.properties), lv: Math.max(levelAt(f.properties.sid, hour), soonAt(f.properties.sid) + 1) }, geometry: { type: 'Point', coordinates: labelPoint(f) } })) };
+    .map((f) => ({ type: 'Feature', properties: { name: streamName(f.properties), lv: soonAt(f.properties.sid) ? 3 : levelAt(f.properties.sid, hour) }, geometry: { type: 'Point', coordinates: labelPoint(f) } })) };
 }
 
-/**
- * Streams with a flood expected soon are painted ahead of time, until the slider reaches the flood:
- * 2 = red (within SOON_RED_H hours), 1 = orange (within IMMINENT_H hours), 0 = normal colors.
- */
-const SOON_RED_H = 6;
+/** Hours after the slider time in which a coming flood already paints the stream red. */
+const RED_AHEAD_H = 3;
+/** 1 if a moderate+ flood is expected at the slider time or within RED_AHEAD_H hours after it. */
 function soonAt(sid: string): number {
-  const imm = imminentIn(sid);
-  if (imm == null || levelAt(sid, hour) >= 2 || hour > nowIdx() + imm) return 0;
-  return imm <= SOON_RED_H ? 2 : 1;
+  const s = fc.streams[sid];
+  if (!s) return 0;
+  for (let i = hour; i <= Math.min(hour + RED_AHEAD_H, fc.hours - 1); i++) if (+s.lv[i] >= 2) return 1;
+  return 0;
 }
 
 function reportsData(): GeoJSON.FeatureCollection {
@@ -143,9 +142,9 @@ function styledData() {
 
 function addLayers() {
   map.addSource('streams', { type: 'geojson', data: styledData(), promoteId: 'sid' });
-  const color = ['match', ['get', 'soon'], 2, SOON_COLORS[2], 1, SOON_COLORS[1],
+  const color = ['case', ['==', ['get', 'soon'], 1], RED,
     ['match', ['get', 'lv'], 1, LV_COLORS[1], 2, LV_COLORS[2], 3, LV_COLORS[3], LV_COLORS[0]]] as any;
-  const wlv = ['max', ['get', 'lv'], ['*', ['get', 'soon'], 1.25]];
+  const wlv = ['max', ['get', 'lv'], ['*', ['get', 'soon'], 2.5]];
   const width = ['interpolate', ['linear'], ['zoom'], 6, ['+', 0.8, ['*', wlv, 1.2]], 11, ['+', 2, ['*', wlv, 2]]] as any;
   const opacity = ['match', ['get', 'cf'], 3, 1, 2, 0.85, 0.6] as any;
   map.addLayer({ id: 'streams-sel', type: 'line', source: 'streams', filter: ['==', ['get', 'sel'], 1],
@@ -157,8 +156,8 @@ function addLayers() {
   map.addLayer({ id: 'streams-dashed', type: 'line', source: 'streams', filter: ['all', ['==', ['get', 'cf'], 1], ['>', ['get', 'lv'], 0], ['==', ['get', 'soon'], 0]],
     paint: { 'line-color': color, 'line-width': width, 'line-opacity': opacity, 'line-dasharray': [2, 1.5] } });
   // Pulsing glow under streams expected to flood within the next hours.
-  map.addLayer({ id: 'streams-imminent', type: 'line', source: 'streams', filter: ['==', ['get', 'imm'], 1],
-    paint: { 'line-color': ['match', ['get', 'soon'], 1, '#ff8a1f', '#ff1f3d'], 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 10, 11, 18], 'line-blur': 4, 'line-opacity': 0.5 },
+  map.addLayer({ id: 'streams-imminent', type: 'line', source: 'streams', filter: ['==', ['get', 'soon'], 1],
+    paint: { 'line-color': '#ff1f3d', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 10, 11, 18], 'line-blur': 4, 'line-opacity': 0.5 },
     layout: { 'line-cap': 'round', 'line-join': 'round' } }, 'streams-casing');
   // Name tags on streams at moderate+ risk at the selected hour (all zooms).
   // Point labels: OSM streams are many short parts, too short for line labels.
