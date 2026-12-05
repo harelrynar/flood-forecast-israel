@@ -146,7 +146,7 @@ body.has-banner { --top: 92px; }
   display: flex; align-items: flex-end; justify-content: center; }
 .basemap-btn span { width: 100%; background: rgba(0,0,0,.55); color: #fff; font-size: 11px; font-weight: 600; padding: 2px 0; }
 .basemap-btn.to-sat { background-image: url('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/8/105/152.jpg'); }
-.basemap-btn.to-map { background: #f2efe9 url('https://israelhiking.osm.org.il/Hebrew/Tiles/12/2447/1663.png') center / cover; }
+.basemap-btn.to-map { background: linear-gradient(135deg, #f2efe9 0 45%, #cfe3f3 45% 55%, #e8e4dc 55%); }
 .maplibregl-ctrl-bottom-right { bottom: 150px; }
 .card:not([hidden]) ~ .basemap-btn { display: none; }
 

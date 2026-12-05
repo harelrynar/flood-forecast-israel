@@ -40,20 +40,14 @@ applyDir();
 ($('legend') as HTMLDetailsElement).open = !isMobile();
 $('btn-lang').textContent = getLang() === 'he' ? 'EN' : 'עב';
 
-// Basemap: Israel Hiking Map topographic tiles (OSM data, Hebrew or English labels,
-// settlements, road numbers, hillshade). © Israel Hiking, CC BY-NC-SA 3.0 (non-commercial).
+// Basemap: OpenFreeMap "liberty" vector style (OpenStreetMap data, road number shields),
+// relabelled in Hebrew (or English) and with hillshade from the free AWS terrain tiles.
 const GLYPHS = 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf';
-const TOPO: maplibregl.StyleSpecification = {
-  version: 8, glyphs: GLYPHS,
-  sources: { topo: { type: 'raster', tileSize: 256, minzoom: 7, maxzoom: 16,
-    tiles: [`https://israelhiking.osm.org.il/${getLang() === 'en' ? 'English' : 'Hebrew'}/Tiles/{z}/{x}/{y}.png`],
-    attribution: '<a href="https://israelhiking.osm.org.il" target="_blank" rel="noopener">© Israel Hiking</a> (CC BY-NC-SA 3.0) · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>' } },
-  layers: [{ id: 'bg', type: 'background', paint: { 'background-color': '#eef2f5' } }, { id: 'topo', type: 'raster', source: 'topo' }],
-};
+const BASE_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const map = new maplibregl.Map({
   container: 'map',
-  style: TOPO,
-  center: [35.0, 31.35], zoom: 7, minZoom: 7, maxZoom: 16,
+  style: BASE_STYLE,
+  center: [35.0, 31.35], zoom: 6.8, minZoom: 5.5, maxZoom: 16,
   maxBounds: [[32.5, 28.8], [37.5, 34.2]],
   attributionControl: { compact: true },
   maxPitch: 0, pitchWithRotate: false, dragRotate: false, touchPitch: false,
@@ -629,7 +623,7 @@ function addSatellite() {
 function applyBasemap() {
   addSatellite();
   map.setLayoutProperty('sat', 'visibility', satellite ? 'visible' : 'none');
-  if (map.getLayer('topo')) map.setLayoutProperty('topo', 'visibility', satellite ? 'none' : 'visible');
+  if (map.getLayer('hillshade')) map.setLayoutProperty('hillshade', 'visibility', satellite ? 'none' : 'visible');
   map.setPaintProperty('streams-label', 'text-color', satellite ? '#ffffff' : '#0f3d5e');
   map.setPaintProperty('streams-label', 'text-halo-color', satellite ? '#000000' : '#ffffff');
   const btn = $('btn-basemap');
@@ -859,7 +853,27 @@ function renderMeta() {
 // ---------- boot ----------
 const dataReady = loadData();
 let booted = false;
+/** Hebrew/English labels and hillshade on top of the vector basemap. */
+function localizeBasemap() {
+  if (!map.getLayer('label_city') || map.getSource('dem')) return;
+  const name = getLang() === 'he'
+    ? ['coalesce', ['get', 'name:he'], ['get', 'name']]
+    : ['coalesce', ['get', 'name:en'], ['get', 'name:latin'], ['get', 'name']];
+  for (const l of map.getStyle().layers) {
+    if (l.type !== 'symbol' || l.source !== 'openmaptiles') continue;
+    const tf = JSON.stringify(map.getLayoutProperty(l.id, 'text-field') ?? '');
+    if (tf.includes('name')) map.setLayoutProperty(l.id, 'text-field', name as maplibregl.ExpressionSpecification);
+  }
+  map.addSource('dem', { type: 'raster-dem', encoding: 'terrarium', tileSize: 256, maxzoom: 12,
+    tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
+    attribution: 'Terrain: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Mapzen/AWS</a>' });
+  const before = map.getStyle().layers.find((l) => /^(tunnel|road|bridge|highway|building|aeroway)/.test(l.id))?.id;
+  map.addLayer({ id: 'hillshade', type: 'hillshade', source: 'dem',
+    paint: { 'hillshade-exaggeration': 0.45, 'hillshade-shadow-color': '#5a5045', 'hillshade-highlight-color': '#ffffff', 'hillshade-accent-color': '#6b5d4f' } }, before);
+}
+
 map.on('style.load', async () => {
+  localizeBasemap();
   if (booted && map.getSource('streams')) return;
   booted = true;
   await dataReady;

@@ -19,7 +19,7 @@
 | תחזית כללית ל-7 ימים | Open-Meteo Forecast API | |
 | גשם בזמן אמת | [RainViewer](https://www.rainviewer.com/) – אריחי מכ"ם, מפוענחים ל-dBZ ולעוצמת גשם (Marshall-Palmer) | שימוש קהילתי בהיקף קטן, נדרש ייחוס |
 | רשת נחלים | [OpenStreetMap](https://www.openstreetmap.org/copyright) דרך Overpass | ODbL |
-| מפת בסיס | [Israel Hiking Map](https://israelhiking.osm.org.il) (טופוגרפית, עברית/אנגלית) | CC BY-NC-SA 3.0, שימוש לא מסחרי |
+| מפת בסיס | [OpenFreeMap](https://openfreemap.org/) liberty, תוויות בעברית, תבליט מ-[AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) | חינמי, ייחוס ל-OpenStreetMap |
 
 ## איך זה עובד
 GitHub Action רץ כל 15 דקות ומבצע את השלבים הבאים:
@@ -56,7 +56,7 @@ npm test
 המשתמשים שולחים משוב מתפריט ⓘ ← "שליחת משוב". אחרי שה-Worker פרוס (ראו התראות פוש), המשובים נשמרים בו ונקראים בכתובת `https://<worker>/inbox?token=<ADMIN_TOKEN>`. עד אז הטופס פותח טיוטת Issue ב-GitHub.
 
 ## מפות רקע
-מפה: Israel Hiking Map, מפה טופוגרפית על בסיס OpenStreetMap (CC BY-NC-SA 3.0, לא מסחרי). גופנים לתוויות: OpenFreeMap. תצלום אוויר: [EOxCloudless 2024](https://cloudless.eox.at) by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024), חינמי לשימוש לא מסחרי (CC BY-NC-SA 4.0).
+מפה: OpenFreeMap (סגנון liberty, נתוני OpenStreetMap) עם תוויות בעברית, ותבליט מ-AWS Terrain Tiles (Mapzen). תצלום אוויר: [EOxCloudless 2024](https://cloudless.eox.at) by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024), חינמי לשימוש לא מסחרי (CC BY-NC-SA 4.0).
 
 ## בדיקה יומית מול דיווחי שיטפונות (נובמבר עד מאי)
 
