@@ -1,0 +1,16 @@
+{
+ "updated": "2026-12-05T17:22:45.085Z",
+ "season": "2026-11-01",
+ "summary": {
+  "reports": 0,
+  "hit": 0,
+  "partial": 0,
+  "miss": 0,
+  "unknown": 0,
+  "falseAlarms": 0,
+  "zones": {},
+  "suggestions": []
+ },
+ "events": [],
+ "falseAlarms": {}
+}
