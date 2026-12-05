@@ -68,3 +68,11 @@ npm test
 4. כותבת את הסיכום ל-`history/verification.json`, כולל הצעות לשינוי ספי הגשם לפי אזור אקלים. הספים לא משתנים אוטומטית: מעדכנים אותם ב-`pipeline/lib/risk.mjs` אחרי בדיקה.
 
 האפליקציה מציגה דיווחים מ-48 השעות האחרונות ואת סיכום העונה במסך המידע.
+
+## סטטיסטיקת שימוש (Umami)
+
+האפליקציה טוענת את Umami רק אם הוגדרו שני משתני מאגר ב-GitHub (Settings → Secrets and variables → Actions → Variables):
+- `UMAMI_SRC`: כתובת הסקריפט, ב-Umami Cloud: `https://cloud.umami.is/script.js`
+- `UMAMI_ID`: מזהה האתר (Website ID) מהגדרות האתר ב-Umami
+
+אירועים שנשלחים: `stream-open` (שם הנחל), `risk-list`, `save-stream`, `basemap`, `refresh`, `install-prompt`, `update-click`.

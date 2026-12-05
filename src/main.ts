@@ -8,6 +8,7 @@ import { getSaved, isSavedStream, toggleStream, addPoint, removePoint, distanceK
 import { rainChart } from './chart';
 import { pushConfigured, pushSupported, getPrefs, enablePush, updatePrefs, currentSubscription } from './push';
 import type { Forecast, StreamProps } from './types';
+import { initAnalytics, track } from './analytics';
 
 const BASE = import.meta.env.BASE_URL;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -398,7 +399,7 @@ function renderCard() {
   card.hidden = false;
   card.querySelector('.close')!.addEventListener('click', closeCards);
   $('card-follow').addEventListener('click', () => toggleFollow(p.sid));
-  $('card-save').addEventListener('click', () => { toggleStream(p.sid); renderCard(); });
+  $('card-save').addEventListener('click', () => { toggleStream(p.sid); renderCard(); track('save-stream'); });
   $('card-share').addEventListener('click', () => {
     const url = `${location.origin}${location.pathname}?stream=${p.sid}`;
     if (navigator.share) navigator.share({ title: streamName(p), url }).catch(() => {});
@@ -407,6 +408,10 @@ function renderCard() {
 }
 
 function select(sid: string | null, fly = false) {
+  if (sid && sid !== selected) {
+    const f = streams.features.find((x) => x.properties.sid === sid);
+    track('stream-open', { name: f?.properties.he ?? sid });
+  }
   selected = sid;
   if (sid) { selectedPoint = null; draftPoint = null; riskListOpen = false; }
   const url = new URL(location.href);
@@ -548,6 +553,7 @@ $('risks').addEventListener('click', () => {
   if (selected) select(null);
   selectedPoint = null; draftPoint = null; refreshPoints();
   riskListOpen = true; renderRiskSheet();
+  track('risk-list');
 });
 $('saved-add').addEventListener('click', () => {
   ($('dlg-saved') as HTMLDialogElement).close();
@@ -625,6 +631,7 @@ $('btn-basemap').addEventListener('click', () => {
   satellite = !satellite;
   localStorage.setItem('basemap', satellite ? 'sat' : 'map');
   applyBasemap();
+  track('basemap', { to: satellite ? 'sat' : 'map' });
 });
 
 // ---------- install as app ----------
@@ -647,6 +654,7 @@ function showInstall() {
 }
 $('install-go').addEventListener('click', async () => {
   if (!installEvent) return;
+  track('install-prompt');
   await installEvent.prompt();
   installEvent = null;
   $('install').hidden = true;
@@ -658,10 +666,28 @@ $('dlg-info').addEventListener('close', () => setTimeout(maybeOfferInstall, 800)
 // ---------- new version notice ----------
 interface Release { version: string; date: string; he: string[]; en: string[] }
 const APP_VERSION = __APP_VERSION__;
+/** Version line in the info screen; a dot on ⓘ and an update button when outdated. */
+function renderVersion(latest?: string) {
+  const outdated = !!latest && latest !== APP_VERSION;
+  const el = $('version');
+  el.className = `version ${outdated ? 'old' : 'ok'}`;
+  el.innerHTML = outdated
+    ? `${t('version')} ${APP_VERSION} · <strong>${t('versionOld').replace('{v}', latest!)}</strong> <button class="primary" id="ver-update">${t('updateNow')}</button>`
+    : `${t('version')} ${APP_VERSION}${latest ? ` · ${t('versionOk')} ✓` : ''}`;
+  $('btn-info').classList.toggle('has-dot', outdated);
+  if (outdated) $('ver-update').addEventListener('click', () => { track('update-click'); doUpdate(); });
+}
+async function doUpdate() {
+  const reg = await navigator.serviceWorker?.getRegistration();
+  await reg?.update().catch(() => {});
+  location.reload();
+}
+
 async function checkVersion() {
   try {
     const rel: Release[] = await fetch(`${BASE}changelog.json?t=${Date.now()}`, { cache: 'no-store' }).then((r) => r.json());
     const latest = rel[0];
+    renderVersion(latest?.version);
     if (latest && latest.version !== APP_VERSION) {
       showUpdate(t('newVersion').replace('{v}', latest.version), (getLang() === 'he' ? latest.he : latest.en), true);
     }
@@ -674,11 +700,7 @@ function showUpdate(title: string, notes: string[], needsReload: boolean) {
   el.hidden = false;
   $('upd-close').addEventListener('click', () => { el.hidden = true; setTimeout(maybeOfferInstall, 600); });
   $('install').hidden = true;
-  if (needsReload) $('upd-go').addEventListener('click', async () => {
-    const reg = await navigator.serviceWorker?.getRegistration();
-    await reg?.update().catch(() => {});
-    location.reload();
-  });
+  if (needsReload) $('upd-go').addEventListener('click', () => { track('update-click'); doUpdate(); });
 }
 async function whatsNewAfterUpdate() {
   const seen = localStorage.getItem('seenVersion');
@@ -837,6 +859,8 @@ map.on('style.load', async () => {
   if (selected) select(selected, true);
   addRadar().then(applyBasemap);
 });
+initAnalytics();
+renderVersion();
 whatsNewAfterUpdate();
 checkVersion();
 if (!localStorage.getItem('disclaimerSeen')) {
@@ -865,7 +889,7 @@ function renderUpdated() {
   el.textContent = mins < 1 ? t('updatedNow') : mins < 60 ? t('updatedMin').replace('{n}', String(mins)) : t('updatedHr').replace('{n}', String(Math.round(mins / 60)));
   el.classList.toggle('late', mins > 45);
 }
-$('btn-refresh').addEventListener('click', () => reloadAll(true));
+$('btn-refresh').addEventListener('click', () => { reloadAll(true); track('refresh'); });
 setInterval(renderUpdated, 60e3);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && fc && Date.now() - Date.parse(fc.generated) > 20 * 60e3) reloadAll(false); });
 // Reload data every 15 minutes while open.

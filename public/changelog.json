@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.4.3",
+    "date": "2026-12-05",
+    "he": ["מספר הגרסה מופיע במסך המידע (ⓘ). אם יש גרסה חדשה, נקודה אדומה על ⓘ וכפתור עדכון"],
+    "en": ["The app version is shown in the info screen (ⓘ). When a newer version exists, a red dot on ⓘ and an update button"]
+  },
+  {
     "version": "1.4.2",
     "date": "2026-12-05",
     "he": ["\"מעקב\" (תתכן זרימה) מוצג כבר מ-15% סיכוי, בביטחון נמוך, כדי לא לפספס זרימות בנחלי המדבר"],

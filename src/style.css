@@ -176,3 +176,8 @@ body.has-banner { --top: 92px; }
 .reports-box a { color: #1f3b73; font-weight: 600; text-decoration: none; }
 .reports-box .small { display: block; }
 .sw.rep { background: #1f3b73; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #1f3b73; }
+.version.old { background: #fff4e0; border: 1px solid #f0b85a; border-radius: 10px; padding: 8px 10px; }
+.version.old button { margin-inline-start: 6px; padding: 4px 12px; }
+.version.ok { color: #2d7a3e; }
+#btn-info { position: relative; }
+#btn-info.has-dot::after { content: ''; position: absolute; top: 4px; inset-inline-end: 4px; width: 10px; height: 10px; border-radius: 50%; background: #e8001c; border: 2px solid #fff; }

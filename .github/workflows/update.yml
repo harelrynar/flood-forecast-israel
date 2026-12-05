@@ -55,6 +55,8 @@ jobs:
           BASE_PATH: /${{ github.event.repository.name }}/
           VITE_PUSH_API: ${{ vars.PUSH_API }}
           VITE_VAPID_PUBLIC_KEY: ${{ vars.VAPID_PUBLIC_KEY }}
+          VITE_UMAMI_SRC: ${{ vars.UMAMI_SRC }}
+          VITE_UMAMI_ID: ${{ vars.UMAMI_ID }}
         run: npx vite build
 
       - uses: actions/configure-pages@v5
