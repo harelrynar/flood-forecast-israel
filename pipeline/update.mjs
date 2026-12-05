@@ -12,6 +12,10 @@ import {
 import { fetchImsObservations } from './lib/ims.mjs';
 import { fetchRadarRain } from './lib/radar.mjs';
 import { existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+
+// Version of the published stream network, so apps refetch it as soon as it changes.
+let streamsVer = '';
 
 const HOURS = 72;
 const MODELS = process.env.ENSEMBLE_MODELS || 'icon_seamless';
@@ -189,6 +193,7 @@ async function fallback(reason) {
     const start = nowHourUtc().toISOString();
     prev = { generated: new Date().toISOString(), start, hours: HOURS, models: MODELS, sources: [], outlook: [], streams: {}, unavailable: true };
   }
+  if (streamsVer) prev.streamsVer = streamsVer;
   prev.stale = true;
   prev.staleReason = String(reason).slice(0, 200);
   await writeFile(`${OUT}/forecast.json`, JSON.stringify(prev));
@@ -209,7 +214,9 @@ async function main() {
       geometry: f.geometry,
     })),
   };
-  await writeFile(`${OUT}/streams.geojson`, JSON.stringify(pub));
+  const pubJson = JSON.stringify(pub);
+  streamsVer = createHash('sha1').update(pubJson).digest('hex').slice(0, 10);
+  await writeFile(`${OUT}/streams.geojson`, pubJson);
 
   const start = nowHourUtc();
   const cellIds = [...new Set(streams.features.flatMap((f) => f.properties.cells))];
@@ -289,6 +296,7 @@ async function main() {
 
   const generated = new Date().toISOString();
   await writeFile(`${OUT}/forecast.json`, JSON.stringify({
+    streamsVer,
     rain,
     generated, start: start.toISOString(), hours: HOURS, models: MODELS, sources, outlook, streams: result,
     radarTime: radar?.time ?? null, ensembleTime,

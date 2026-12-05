@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.3.2",
+    "date": "2026-12-05",
+    "he": ["שיטפון שצפוי ב-12 השעות הקרובות מסומן בביטחון גבוה ומופיע ראשון ברשימה", "כל שמות הנחלים בעברית", "רשימת הנחלים מתעדכנת באפליקציה מיד כשנוספים נחלים"],
+    "en": ["Floods expected within 12 hours are shown with high confidence and listed first", "All stream names are now in Hebrew in the Hebrew view", "The app picks up newly added streams right away"]
+  },
+  {
     "version": "1.3.1",
     "date": "2026-12-05",
     "he": ["נוספו כל הנחלים ביהודה ושומרון, במדבר יהודה עד ים המלח ובכל הגולן עד צפונו (627 נחלים במקום 570)"],

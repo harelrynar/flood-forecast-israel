@@ -64,7 +64,7 @@ test('update pipeline produces forecast with radar-driven high confidence', asyn
   assert.equal(wet.cf[0], '3', 'radar gives high confidence');
   assert.equal(wet.obs.source, 'radar');
   assert.ok(+wet.lv[10] >= 2, 'forecast burst at +10h');
-  assert.equal(wet.cf[10], '2');
+  assert.equal(wet.cf[10], '3', 'moderate+ flood within 12h = high confidence');
   assert.ok(dry.lv.split('').every((x) => x === '0'));
   const alerts = JSON.parse(await readFile(join(dir, 'public/data/alerts.json'), 'utf8'));
   assert.deepEqual(alerts.alerts.map((a) => a.sid), ['wet']);

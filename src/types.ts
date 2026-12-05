@@ -6,7 +6,7 @@ export interface StreamForecast {
   obs: { source?: 'radar'; time?: string; h1?: number; h2?: number; h3?: number; h6?: number; h24?: number; stations?: string[]; ratio: number } | null;
 }
 export interface Forecast {
-  generated: string; start: string; hours: number; models: string; sources: string[];
+  generated: string; streamsVer?: string; start: string; hours: number; models: string; sources: string[];
   outlook: OutlookRegion[]; streams: Record<string, StreamForecast>;
   stale?: boolean; demo?: boolean; unavailable?: boolean;
   rain?: { pts: [number, number][]; v: number[][] }; ensembleTime?: string; radarTime?: string | null;

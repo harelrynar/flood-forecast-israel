@@ -123,7 +123,7 @@ export function evaluateEnsemble(members, zone, antecedentMm = 0) {
     }
     level.push(lv);
     prob.push(Math.round(p * 100) / 100);
-    conf.push(confidenceFor(i, p));
+    conf.push(confidenceFor(i, p, lv));
     const vals = members.map((m) => m[i] || 0).sort((a, b) => a - b);
     median.push(round1(quantile(vals, 0.5)));
     p90.push(round1(quantile(vals, 0.9)));
@@ -131,8 +131,15 @@ export function evaluateEnsemble(members, zone, antecedentMm = 0) {
   return { level, prob, conf, median, p90 };
 }
 
-/** Model-only confidence: medium if within 24h and members agree, else low. */
-export function confidenceFor(leadHours, prob) {
+/** Hours ahead in which an expected flood (moderate+) is shown with high confidence. */
+export const NEAR_TERM_H = 12;
+
+/**
+ * Model-only confidence: high for a moderate+ flood within NEAR_TERM_H hours,
+ * medium if within 24h and members agree, else low.
+ */
+export function confidenceFor(leadHours, prob, level = 0) {
+  if (level >= 2 && leadHours <= NEAR_TERM_H) return CONF.HIGH;
   if (leadHours <= 24 && (prob >= 0.6 || prob <= 0.1)) return CONF.MEDIUM;
   return CONF.LOW;
 }

@@ -32,7 +32,7 @@ test('heavy desert rain in all members gives high level', () => {
   const r = evaluateEnsemble([s, s, s], 'arid');
   assert.equal(r.level[6], 3);
   assert.equal(r.prob[6], 1);
-  assert.equal(r.conf[6], CONF.MEDIUM);
+  assert.equal(r.conf[6], CONF.HIGH);
 });
 
 test('same rain in mediterranean zone is lower', () => {
@@ -82,6 +82,8 @@ test('catchment series blends mean and max', () => {
 test('confidence rule', () => {
   assert.equal(confidenceFor(30, 1), CONF.LOW);
   assert.equal(confidenceFor(5, 0.4), CONF.LOW);
+  assert.equal(confidenceFor(11, 0.4, 2), CONF.HIGH);
+  assert.equal(confidenceFor(13, 0.4, 2), CONF.LOW);
 });
 
 test('geo helpers', () => {

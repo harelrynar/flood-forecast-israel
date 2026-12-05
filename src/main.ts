@@ -15,6 +15,7 @@ const LV_COLORS = ['#8fb3cf', '#f2c230', '#f07f1d', '#c4122f'];
 
 let fc: Forecast;
 let streams: GeoJSON.FeatureCollection<GeoJSON.MultiLineString, StreamProps>;
+let streamsVer = '';
 let hour = 0;
 let selected: string | null = new URLSearchParams(location.search).get('stream');
 let playing: number | null = null;
@@ -55,11 +56,14 @@ map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAc
 
 async function loadData(force = false) {
   const v = force ? Date.now() : Math.floor(Date.now() / 600e3); // bust caches every 10 min, or now
-  const [f, s] = await Promise.all([
-    fetch(`${BASE}data/forecast.json?v=${v}`, force ? { cache: 'no-store' } : {}).then((r) => r.json()),
-    fetch(`${BASE}data/streams.geojson?v=${Math.floor(v / 144)}`).then((r) => r.json()),
-  ]);
-  fc = f; streams = s;
+  const f: Forecast = await fetch(`${BASE}data/forecast.json?v=${v}`, force ? { cache: 'no-store' } : {}).then((r) => r.json());
+  // The stream network only changes when rebuilt; its version comes with the forecast.
+  const sv = f.streamsVer || String(Math.floor(Date.now() / 3600e3));
+  if (!streams || sv !== streamsVer) {
+    streams = await fetch(`${BASE}data/streams.geojson?v=${sv}`).then((r) => r.json());
+    streamsVer = sv;
+  }
+  fc = f;
   // Hour 0 = the current hour (forecast may be up to an hour old).
   const offset = Math.max(0, Math.floor((Date.now() - Date.parse(fc.start)) / 3600e3));
   hour = Math.min(offset, fc.hours - 1);
@@ -71,7 +75,7 @@ function levelAt(sid: string, h: number) { const s = fc.streams[sid]; return s ?
 function confAt(sid: string, h: number) { const s = fc.streams[sid]; return s ? +s.cf[h] : 1; }
 function maxLevel(sid: string) { const s = fc.streams[sid]; return s ? Math.max(...s.lv.split('').map(Number)) : 0; }
 
-const IMMINENT_H = 6;
+const IMMINENT_H = 12;
 const nowIdx = () => Math.min(fc.hours - 1, Math.max(0, Math.floor((Date.now() - Date.parse(fc.start)) / 3600e3)));
 /** Hours from now until a stream first reaches moderate+ risk, if within IMMINENT_H. */
 function imminentIn(sid: string): number | null {

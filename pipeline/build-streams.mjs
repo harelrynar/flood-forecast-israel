@@ -53,6 +53,44 @@ async function overpass() {
   throw lastErr;
 }
 
+// Perennial rivers do not behave like flash-flood wadis; leave them out.
+// The Arabic-only wadis near Eilat drain west into Sinai.
+const EXCLUDE = new Set(['נהר הירדן', 'הירדן', 'נהר הירמוך', 'הירמוך', 'ירמוך', 'نهر اليرموك', 'نهر الأردن',
+  'وادي البيضاء', 'وادي أبو إدبة', 'وادي الجرينات', 'وادي البيضة']);
+
+// Hebrew (and English) names for streams that OSM names only in Arabic or English.
+const HE_NAMES = {
+  'وادي المطوي': ['ואדי אל-מטווי', 'Wadi al-Mutawi'],
+  'وادي الكسلان': ['ואדי אל-כסלאן', 'Wadi al-Kaslan'],
+  'وادي الجاموس': ['ואדי אל-ג\'אמוס', 'Wadi al-Jamus'],
+  'Wadi Talat ed Dumm - Ascent of Blood': ['ואדי טלעת א-דם (מעלה אדומים)', 'Wadi Talat ed-Dumm'],
+  'وادي الزهر': ['ואדי א-זהר', 'Wadi az-Zahr'],
+  'Wadi Abu ed Diba': ['ואדי אבו א-דיבה', 'Wadi Abu ed-Diba'],
+  'وادي الأسد': ['ואדי אל-אסד', 'Wadi al-Asad'],
+  'وادي السلقا': ['ואדי א-סלקא', 'Wadi as-Salqa'],
+};
+const AR = { 'ا': 'א', 'أ': 'א', 'إ': 'א', 'آ': 'א', 'ء': 'א', 'ئ': 'א', 'ى': 'א', 'ب': 'ב', 'ت': 'ת', 'ث': 'ת\'',
+  'ج': 'ג\'', 'ح': 'ח', 'خ': 'ח\'', 'د': 'ד', 'ذ': 'ד\'', 'ر': 'ר', 'ز': 'ז', 'س': 'ס', 'ش': 'ש', 'ص': 'צ',
+  'ض': 'צ\'', 'ط': 'ט', 'ظ': 'ט\'', 'ع': 'ע', 'غ': 'ע\'', 'ف': 'פ', 'ق': 'ק', 'ك': 'כ', 'ل': 'ל', 'م': 'מ',
+  'ن': 'נ', 'ه': 'ה', 'ة': 'ה', 'و': 'ו', 'ؤ': 'ו', 'ي': 'י' };
+const FINAL = { 'כ': 'ך', 'מ': 'ם', 'נ': 'ן', 'פ': 'ף', 'צ': 'ץ' };
+/** Rough Arabic -> Hebrew transliteration, used only when no Hebrew name exists. */
+export function transliterate(ar) {
+  return ar.split(/\s+/).map((w) => {
+    const pre = w.startsWith('ال') && w.length > 3 ? 'אל-' : '';
+    const h = [...(pre ? w.slice(2) : w)].map((c) => AR[c] ?? '').join('');
+    return pre + h.replace(/([כמנפצ])$/, (c) => FINAL[c]);
+  }).join(' ').replace(/^ואדי\b|^وادي/, 'ואדי');
+}
+function hebrewName(tags) {
+  if (tags['name:he']) return tags['name:he'];
+  const name = tags.name || '';
+  if (/[\u0590-\u05FF]/.test(name)) return name;
+  for (const k of [name, tags['name:en'], tags['name:ar']]) if (k && HE_NAMES[k]) return HE_NAMES[k][0];
+  const ar = /[\u0600-\u06FF]/.test(name) ? name : tags['name:ar'];
+  return ar ? transliterate(ar) : name;
+}
+
 function hash(s) {
   let h = 2166136261;
   for (const ch of s) h = Math.imul(h ^ ch.codePointAt(0), 16777619);
@@ -65,16 +103,16 @@ for (const el of data.elements) {
   if (el.type !== 'way' || !el.geometry) continue;
   const coords = el.geometry.map((p) => [p.lon, p.lat]);
   if (coords.filter(inRegion).length < coords.length / 2) continue;
-  const he = el.tags['name:he'] || el.tags.name || el.tags['name:en'] || el.tags['name:ar'];
-  const en = el.tags['name:en'] || '';
+  const raw = el.tags.name || el.tags['name:en'] || el.tags['name:ar'] || '';
+  if (EXCLUDE.has(raw)) continue;
+  const he = hebrewName(el.tags);
+  const en = el.tags['name:en'] || HE_NAMES[raw]?.[1] || '';
   if (!byName.has(he)) byName.set(he, { en, ways: [] });
   const entry = byName.get(he);
   if (!entry.en && en) entry.en = en;
   entry.ways.push(coords);
 }
 
-// Perennial rivers do not behave like flash-flood wadis; leave them out.
-const EXCLUDE = new Set(['נהר הירדן', 'הירדן', 'נהר הירמוך', 'הירמוך', 'ירמוך', 'نهر اليرموك', 'نهر الأردن']);
 const features = [];
 for (const [he, { en, ways }] of byName) {
   if (EXCLUDE.has(he)) continue;
