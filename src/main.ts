@@ -863,6 +863,7 @@ map.on('style.load', async () => {
   if (booted && map.getSource('streams')) return;
   booted = true;
   await dataReady;
+  if (map.getSource('streams')) return; // style.load can fire twice while data loads
   addLayers();
   addRainForecast();
   ($('slider') as HTMLInputElement).value = String(hour);
