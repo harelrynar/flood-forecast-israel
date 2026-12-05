@@ -162,12 +162,12 @@ function rainData(): GeoJSON.FeatureCollection {
 function addRainForecast() {
   map.addSource('rainfc', { type: 'geojson', data: rainData() });
   map.addLayer({ id: 'rainfc', type: 'heatmap', source: 'rainfc', paint: {
-    'heatmap-weight': ['interpolate', ['linear'], ['get', 'mm'], 0, 0, 0.2, 0.06, 1, 0.18, 3, 0.35, 8, 0.6, 20, 1],
+    'heatmap-weight': ['interpolate', ['linear'], ['get', 'mm'], 0, 0, 0.2, 0.08, 0.5, 0.16, 1, 0.28, 2, 0.42, 5, 0.65, 10, 0.85, 20, 1],
     'heatmap-intensity': 1.3,
     // ~0.2° cells (about 2.3 cell spacings wide) blend into a smooth field at every zoom.
     'heatmap-radius': ['interpolate', ['exponential', 2], ['zoom'], 5, 16, 6, 32, 7, 64, 8, 128, 9, 200, 12, 200],
     'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'],
-      0, 'rgba(0,0,0,0)', 0.12, 'rgba(136,221,238,0.5)', 0.3, 'rgba(0,163,224,0.65)', 0.5, 'rgba(0,85,136,0.75)',
+      0, 'rgba(0,0,0,0)', 0.06, 'rgba(136,221,238,0.35)', 0.15, 'rgba(108,209,235,0.6)', 0.3, 'rgba(0,163,224,0.7)', 0.5, 'rgba(0,85,136,0.8)',
       0.7, 'rgba(255,238,0,0.8)', 0.85, 'rgba(255,129,0,0.85)', 1, 'rgba(193,0,0,0.9)'],
     'heatmap-opacity': 0.7,
   } }, 'streams-sel');
