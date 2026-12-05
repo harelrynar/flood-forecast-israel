@@ -13,15 +13,27 @@ const ENDPOINTS = [
 ];
 const QUERY = `
 [out:json][timeout:300];
-(
-  area["ISO3166-1"="IL"][admin_level=2];
-  area["ISO3166-1"="PS"][admin_level=2];
-)->.a;
-(
-  way["waterway"~"^(river|stream|wadi)$"]["name"](area.a);
-  way["waterway"~"^(river|stream|wadi)$"]["name"](32.7,35.6,33.35,35.9);
-);
+way["waterway"~"^(river|stream|wadi)$"]["name"](29.45,34.2,33.45,35.95);
 out tags geom;`;
+
+// Approximate outline of Israel, Judea & Samaria and the Golan Heights (lon, lat).
+// Streams are kept when most of their vertices fall inside it.
+const REGION = [
+  [35.10, 33.09], [35.50, 33.09], [35.57, 33.28], [35.80, 33.33], [35.85, 33.20],
+  [35.87, 32.90], [35.75, 32.72], [35.57, 32.65], [35.55, 32.40], [35.53, 32.10],
+  [35.55, 31.75], [35.53, 31.40], [35.45, 31.10], [35.40, 30.95], [35.30, 30.60],
+  [35.15, 30.20], [35.02, 29.55], [34.95, 29.50], [34.90, 29.49], [34.70, 29.95],
+  [34.55, 30.40], [34.40, 30.85], [34.27, 31.22], [34.25, 31.32], [34.48, 31.60],
+  [34.68, 31.95], [34.80, 32.30], [34.92, 32.80], [35.00, 32.95], [35.10, 33.09],
+];
+function inRegion([x, y]) {
+  let inside = false;
+  for (let i = 0, j = REGION.length - 1; i < REGION.length; j = i++) {
+    const [xi, yi] = REGION[i], [xj, yj] = REGION[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
 
 async function overpass() {
   let lastErr;
@@ -51,9 +63,10 @@ const data = await overpass();
 const byName = new Map();
 for (const el of data.elements) {
   if (el.type !== 'way' || !el.geometry) continue;
-  const he = el.tags['name:he'] || el.tags.name;
-  const en = el.tags['name:en'] || '';
   const coords = el.geometry.map((p) => [p.lon, p.lat]);
+  if (coords.filter(inRegion).length < coords.length / 2) continue;
+  const he = el.tags['name:he'] || el.tags.name || el.tags['name:en'] || el.tags['name:ar'];
+  const en = el.tags['name:en'] || '';
   if (!byName.has(he)) byName.set(he, { en, ways: [] });
   const entry = byName.get(he);
   if (!entry.en && en) entry.en = en;
@@ -61,7 +74,7 @@ for (const el of data.elements) {
 }
 
 // Perennial rivers do not behave like flash-flood wadis; leave them out.
-const EXCLUDE = new Set(['נהר הירדן', 'הירדן', 'נהר הירמוך', 'הירמוך']);
+const EXCLUDE = new Set(['נהר הירדן', 'הירדן', 'נהר הירמוך', 'הירמוך', 'ירמוך', 'نهر اليرموك', 'نهر الأردن']);
 const features = [];
 for (const [he, { en, ways }] of byName) {
   if (EXCLUDE.has(he)) continue;
