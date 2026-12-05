@@ -82,6 +82,22 @@ function imminentIn(sid: string): number | null {
   return null;
 }
 
+const labelPts = new Map<string, [number, number]>();
+function labelPoint(f: GeoJSON.Feature<GeoJSON.MultiLineString, StreamProps>): [number, number] {
+  let p = labelPts.get(f.properties.sid);
+  if (!p) {
+    const longest = f.geometry.coordinates.reduce((a, b) => (b.length > a.length ? b : a));
+    p = longest[Math.floor(longest.length / 2)] as [number, number];
+    labelPts.set(f.properties.sid, p);
+  }
+  return p;
+}
+function tagsData(): GeoJSON.FeatureCollection {
+  return { type: 'FeatureCollection', features: streams.features
+    .filter((f) => levelAt(f.properties.sid, hour) >= 2)
+    .map((f) => ({ type: 'Feature', properties: { name: streamName(f.properties), lv: levelAt(f.properties.sid, hour) }, geometry: { type: 'Point', coordinates: labelPoint(f) } })) };
+}
+
 function styledData() {
   return {
     type: 'FeatureCollection',
@@ -111,9 +127,11 @@ function addLayers() {
     paint: { 'line-color': '#ff1f3d', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 10, 11, 18], 'line-blur': 4, 'line-opacity': 0.5 },
     layout: { 'line-cap': 'round', 'line-join': 'round' } }, 'streams-casing');
   // Name tags on streams at moderate+ risk at the selected hour (all zooms).
-  map.addLayer({ id: 'streams-tag', type: 'symbol', source: 'streams', filter: ['>=', ['get', 'lv'], 2],
-    layout: { 'symbol-placement': 'line-center', 'text-field': ['get', 'name'], 'text-size': 12, 'text-font': ['Noto Sans Regular'],
-      'text-allow-overlap': false, 'text-padding': 2, 'symbol-sort-key': ['-', 0, ['get', 'lv']] },
+  // Point labels: OSM streams are many short parts, too short for line labels.
+  map.addSource('tags', { type: 'geojson', data: tagsData() });
+  map.addLayer({ id: 'streams-tag', type: 'symbol', source: 'tags',
+    layout: { 'text-field': ['get', 'name'], 'text-size': 12.5, 'text-font': ['Noto Sans Regular'], 'text-anchor': 'bottom', 'text-offset': [0, -0.4],
+      'text-allow-overlap': false, 'text-padding': 1, 'symbol-sort-key': ['-', 0, ['get', 'lv']] },
     paint: { 'text-color': '#ffffff', 'text-halo-color': ['match', ['get', 'lv'], 3, '#9e0f26', '#c0560c'], 'text-halo-width': 2.5 } });
   map.addLayer({ id: 'streams-hit', type: 'line', source: 'streams', paint: { 'line-color': '#000', 'line-opacity': 0, 'line-width': 16 } });
   map.addLayer({ id: 'streams-label', type: 'symbol', source: 'streams', minzoom: 9, filter: ['<', ['get', 'lv'], 2],
@@ -187,6 +205,7 @@ function updateRain() {
 
 function refresh() {
   updateRain();
+  (map.getSource('tags') as GeoJSONSource | undefined)?.setData(tagsData());
   (map.getSource('streams') as GeoJSONSource | undefined)?.setData(styledData());
   const d = new Date(Date.parse(fc.start) + hour * 3600e3);
   const isNow = hour === Math.max(0, Math.floor((Date.now() - Date.parse(fc.start)) / 3600e3));
@@ -517,7 +536,9 @@ function addSatellite() {
     tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg'],
     attribution: '<a href="https://cloudless.eox.at" target="_blank">EOxCloudless 2024</a> by <a href="https://eox.at" target="_blank">EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2024)',
   });
-  map.addLayer({ id: 'sat', type: 'raster', source: 'sat', layout: { visibility: 'none' } }, map.getLayer('radar') ? 'radar' : 'streams-sel');
+  // Keep imagery under every data layer (rain, radar, streams).
+  const below = ['rainfc', 'radar', 'streams-sel'].find((id) => map.getLayer(id));
+  map.addLayer({ id: 'sat', type: 'raster', source: 'sat', layout: { visibility: 'none' } }, below);
 }
 function applyBasemap() {
   addSatellite();
