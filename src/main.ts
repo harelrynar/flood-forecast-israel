@@ -53,10 +53,10 @@ const ctrlPos = 'bottom-right';
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), ctrlPos);
 map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: false } }), ctrlPos);
 
-async function loadData() {
-  const v = Math.floor(Date.now() / 600e3); // bust caches every 10 min
+async function loadData(force = false) {
+  const v = force ? Date.now() : Math.floor(Date.now() / 600e3); // bust caches every 10 min, or now
   const [f, s] = await Promise.all([
-    fetch(`${BASE}data/forecast.json?v=${v}`).then((r) => r.json()),
+    fetch(`${BASE}data/forecast.json?v=${v}`, force ? { cache: 'no-store' } : {}).then((r) => r.json()),
     fetch(`${BASE}data/streams.geojson?v=${Math.floor(v / 144)}`).then((r) => r.json()),
   ]);
   fc = f; streams = s;
@@ -71,12 +71,24 @@ function levelAt(sid: string, h: number) { const s = fc.streams[sid]; return s ?
 function confAt(sid: string, h: number) { const s = fc.streams[sid]; return s ? +s.cf[h] : 1; }
 function maxLevel(sid: string) { const s = fc.streams[sid]; return s ? Math.max(...s.lv.split('').map(Number)) : 0; }
 
+const IMMINENT_H = 6;
+const nowIdx = () => Math.min(fc.hours - 1, Math.max(0, Math.floor((Date.now() - Date.parse(fc.start)) / 3600e3)));
+/** Hours from now until a stream first reaches moderate+ risk, if within IMMINENT_H. */
+function imminentIn(sid: string): number | null {
+  const s = fc.streams[sid];
+  if (!s) return null;
+  const n = nowIdx();
+  for (let i = n; i <= Math.min(n + IMMINENT_H, fc.hours - 1); i++) if (+s.lv[i] >= 2) return i - n;
+  return null;
+}
+
 function styledData() {
   return {
     type: 'FeatureCollection',
     features: streams.features.map((f) => ({
       ...f,
-      properties: { ...f.properties, lv: levelAt(f.properties.sid, hour), cf: confAt(f.properties.sid, hour), sel: f.properties.sid === selected ? 1 : 0 },
+      properties: { ...f.properties, lv: levelAt(f.properties.sid, hour), cf: confAt(f.properties.sid, hour), sel: f.properties.sid === selected ? 1 : 0,
+        imm: imminentIn(f.properties.sid) != null ? 1 : 0, name: streamName(f.properties) },
     })),
   } as GeoJSON.FeatureCollection;
 }
@@ -94,8 +106,17 @@ function addLayers() {
     paint: { 'line-color': color, 'line-width': width, 'line-opacity': opacity }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
   map.addLayer({ id: 'streams-dashed', type: 'line', source: 'streams', filter: ['all', ['==', ['get', 'cf'], 1], ['>', ['get', 'lv'], 0]],
     paint: { 'line-color': color, 'line-width': width, 'line-opacity': opacity, 'line-dasharray': [2, 1.5] } });
+  // Pulsing glow under streams expected to flood within the next hours.
+  map.addLayer({ id: 'streams-imminent', type: 'line', source: 'streams', filter: ['==', ['get', 'imm'], 1],
+    paint: { 'line-color': '#ff1f3d', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 10, 11, 18], 'line-blur': 4, 'line-opacity': 0.5 },
+    layout: { 'line-cap': 'round', 'line-join': 'round' } }, 'streams-casing');
+  // Name tags on streams at moderate+ risk at the selected hour (all zooms).
+  map.addLayer({ id: 'streams-tag', type: 'symbol', source: 'streams', filter: ['>=', ['get', 'lv'], 2],
+    layout: { 'symbol-placement': 'line-center', 'text-field': ['get', 'name'], 'text-size': 12, 'text-font': ['Noto Sans Regular'],
+      'text-allow-overlap': false, 'text-padding': 2, 'symbol-sort-key': ['-', 0, ['get', 'lv']] },
+    paint: { 'text-color': '#ffffff', 'text-halo-color': ['match', ['get', 'lv'], 3, '#9e0f26', '#c0560c'], 'text-halo-width': 2.5 } });
   map.addLayer({ id: 'streams-hit', type: 'line', source: 'streams', paint: { 'line-color': '#000', 'line-opacity': 0, 'line-width': 16 } });
-  map.addLayer({ id: 'streams-label', type: 'symbol', source: 'streams', minzoom: 9,
+  map.addLayer({ id: 'streams-label', type: 'symbol', source: 'streams', minzoom: 9, filter: ['<', ['get', 'lv'], 2],
     layout: { 'symbol-placement': 'line', 'text-field': ['get', getLang() === 'en' ? 'en' : 'he'], 'text-size': 12, 'text-font': ['Noto Sans Regular'] },
     paint: { 'text-color': '#0f3d5e', 'text-halo-color': '#fff', 'text-halo-width': 1.5 } });
 
@@ -124,7 +145,48 @@ function addLayers() {
   map.on('mouseleave', 'streams-hit', () => (map.getCanvas().style.cursor = ''));
 }
 
+let pulseT = 0;
+setInterval(() => {
+  if (!map.getLayer('streams-imminent') || document.hidden) return;
+  pulseT += 0.12;
+  map.setPaintProperty('streams-imminent', 'line-opacity', 0.25 + 0.35 * (1 + Math.sin(pulseT)) / 2);
+}, 120);
+
+// ---------- rain: radar now, forecast field later ----------
+function rainData(): GeoJSON.FeatureCollection {
+  const r = fc.rain;
+  if (!r) return { type: 'FeatureCollection', features: [] };
+  return { type: 'FeatureCollection', features: r.pts.map(([lat, lon], i) => ({
+    type: 'Feature', properties: { mm: r.v[i][hour] || 0 }, geometry: { type: 'Point', coordinates: [lon, lat] } })) };
+}
+function addRainForecast() {
+  map.addSource('rainfc', { type: 'geojson', data: rainData() });
+  map.addLayer({ id: 'rainfc', type: 'heatmap', source: 'rainfc', paint: {
+    'heatmap-weight': ['interpolate', ['linear'], ['get', 'mm'], 0, 0, 0.2, 0.06, 1, 0.18, 3, 0.35, 8, 0.6, 20, 1],
+    'heatmap-intensity': 1.3,
+    // ~0.2° cells (about 2.3 cell spacings wide) blend into a smooth field at every zoom.
+    'heatmap-radius': ['interpolate', ['exponential', 2], ['zoom'], 5, 16, 6, 32, 7, 64, 8, 128, 9, 200, 12, 200],
+    'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'],
+      0, 'rgba(0,0,0,0)', 0.12, 'rgba(136,221,238,0.5)', 0.3, 'rgba(0,163,224,0.65)', 0.5, 'rgba(0,85,136,0.75)',
+      0.7, 'rgba(255,238,0,0.8)', 0.85, 'rgba(255,129,0,0.85)', 1, 'rgba(193,0,0,0.9)'],
+    'heatmap-opacity': 0.7,
+  } }, 'streams-sel');
+}
+function updateRain() {
+  const on = ($('radar') as HTMLInputElement).checked;
+  const atNow = hour === nowIdx();
+  const useRadar = atNow && Boolean(map.getLayer('radar'));
+  if (map.getLayer('radar')) map.setLayoutProperty('radar', 'visibility', on && useRadar ? 'visible' : 'none');
+  if (map.getLayer('rainfc')) {
+    (map.getSource('rainfc') as GeoJSONSource).setData(rainData());
+    map.setLayoutProperty('rainfc', 'visibility', on && !useRadar ? 'visible' : 'none');
+  }
+  const label = document.querySelector('.radar-toggle .lbl')!;
+  label.textContent = useRadar && fc.radarTime ? `${t('radar')} ${fmtTime(new Date(radarTime || fc.radarTime), false)}` : t('rainForecast');
+}
+
 function refresh() {
+  updateRain();
   (map.getSource('streams') as GeoJSONSource | undefined)?.setData(styledData());
   const d = new Date(Date.parse(fc.start) + hour * 3600e3);
   const isNow = hour === Math.max(0, Math.floor((Date.now() - Date.parse(fc.start)) / 3600e3));
@@ -155,19 +217,22 @@ function riskList() {
       const sf = fc.streams[f.properties.sid];
       const lv = sf ? sf.lv.slice(from).split('').map(Number) : [];
       const max = lv.length ? Math.max(...lv) : 0;
-      return { p: f.properties, max, first: lv.findIndex((l) => l === max) + from };
+      return { p: f.properties, max, first: lv.findIndex((l) => l === max) + from, imm: imminentIn(f.properties.sid) };
     })
     .filter((x) => x.max > 0)
-    .sort((a, b) => b.max - a.max || a.first - b.first || b.p.km - a.p.km);
+    .sort((a, b) => (a.imm ?? 99) - (b.imm ?? 99) || b.max - a.max || a.first - b.first || b.p.km - a.p.km);
 }
 
 function renderRisks() {
   const list = riskList();
   const chip = $('risks');
-  chip.className = `risks-chip l${list[0]?.max ?? 0}`;
-  chip.innerHTML = list.length
-    ? `<i class="dot l${list[0].max}"></i> ${list.length} ${t('streamsAtRisk')} <span class="chev">▾</span>`
-    : `✓ ${t('noRisks')}`;
+  const imm = list.filter((x) => x.imm != null);
+  chip.className = `risks-chip l${list[0]?.max ?? 0}${imm.length ? ' imminent' : ''}`;
+  chip.innerHTML = imm.length
+    ? `⚠ ${imm.length === 1 ? `${t('floodSoon')}: ${streamName(imm[0].p)}` : `${imm.length} ${t('floodsSoon')}`} <span class="chev">▾</span>`
+    : list.length
+      ? `<i class="dot l${list[0].max}"></i> ${list.length} ${t('streamsAtRisk')} <span class="chev">▾</span>`
+      : `✓ ${t('noRisks')}`;
   if (riskListOpen) renderRiskSheet();
 }
 
@@ -176,11 +241,17 @@ function renderRiskSheet() {
   const list = riskList();
   const startMs = Date.parse(fc.start);
   const card = $('card');
-  const groups = [3, 2, 1].map((lv) => ({ lv, items: list.filter((x) => x.max === lv) })).filter((g) => g.items.length);
+  const imm = list.filter((x) => x.imm != null);
+  const rest = list.filter((x) => x.imm == null);
+  const groups = [3, 2, 1].map((lv) => ({ lv, items: rest.filter((x) => x.max === lv) })).filter((g) => g.items.length);
+  const soonHtml = imm.length ? `<div class="soon-box"><div class="group-h">⚠ ${t('soonTitle')} (${imm.length})</div>
+    <ul class="nearby">${imm.map((x) => `<li><button data-sid="${x.p.sid}"><i class="dot l${x.max}"></i><span class="nm"><strong>${streamName(x.p)}</strong></span>
+      <span class="soon-when">${x.imm === 0 ? t('nowLevel') : t('inHours').replace('{n}', String(x.imm))}</span></button></li>`).join('')}</ul></div>` : '';
   card.innerHTML = `
     <button class="close" aria-label="${t('close')}">×</button>
     <h2>${t('topRisks')}</h2>
     <div class="meta">${list.length ? `${list.length} ${t('streamsAtRisk')}` : t('noRisks')}</div>
+    ${soonHtml}
     ${groups.map((g) => `<div class="group-h"><i class="dot l${g.lv}"></i> ${t(`level${g.lv}` as Key)} (${g.items.length})</div>
       <ul class="nearby">${g.items.map((x) => `<li><button data-sid="${x.p.sid}"><span class="nm">${streamName(x.p)}</span>
         <span class="small">${fmtTime(new Date(startMs + x.first * 3600e3))}</span></button></li>`).join('')}</ul>`).join('')}`;
@@ -564,24 +635,22 @@ $('fb-form').addEventListener('submit', async (e) => {
 });
 
 // ---------- radar (RainViewer, latest frame) ----------
+let radarTime: string | null = null;
 async function addRadar() {
   try {
-    const meta = await fetch('https://api.rainviewer.com/public/weather-maps.json').then((r) => r.json());
+    const meta = await fetch(`https://api.rainviewer.com/public/weather-maps.json?t=${Date.now()}`).then((r) => r.json());
     const frame = meta.radar?.past?.at(-1);
     if (!frame) return;
+    if (map.getLayer('radar')) map.removeLayer('radar');
+    if (map.getSource('radar')) map.removeSource('radar');
     map.addSource('radar', { type: 'raster', tiles: [`${meta.host}${frame.path}/256/{z}/{x}/{y}/2/1_1.png`], tileSize: 256, maxzoom: 7,
       attribution: '<a href="https://www.rainviewer.com/" target="_blank">RainViewer</a>' });
     map.addLayer({ id: 'radar', type: 'raster', source: 'radar', paint: { 'raster-opacity': 0.6 } }, 'streams-sel');
-    const label = document.querySelector('.radar-toggle span')!;
-    label.textContent = `${t('radar')} ${fmtTime(new Date(frame.time * 1000), false)}`;
-    setRadarVisibility();
+    radarTime = new Date(frame.time * 1000).toISOString();
   } catch { /* radar is optional */ }
+  updateRain();
 }
-function setRadarVisibility() {
-  if (!map.getLayer('radar')) return;
-  const on = ($('radar') as HTMLInputElement).checked;
-  map.setLayoutProperty('radar', 'visibility', on ? 'visible' : 'none');
-}
+function setRadarVisibility() { updateRain(); }
 
 // ---------- push ----------
 async function toggleFollow(sid: string) {
@@ -664,8 +733,9 @@ map.on('style.load', async () => {
   booted = true;
   await dataReady;
   addLayers();
+  addRainForecast();
   ($('slider') as HTMLInputElement).value = String(hour);
-  renderMeta(); renderStrip(); renderRisks(); refresh();
+  renderMeta(); renderStrip(); renderRisks(); refresh(); renderUpdated();
   if (selected) select(selected, true);
   addRadar().then(applyBasemap);
 });
@@ -676,5 +746,29 @@ if (!localStorage.getItem('disclaimerSeen')) {
   localStorage.setItem('disclaimerSeen', '1');
 }
 if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register(`${BASE}sw.js`);
+// ---------- refresh ----------
+async function reloadAll(force: boolean) {
+  const btn = $('btn-refresh');
+  btn.classList.add('spin');
+  try {
+    await loadData(force);
+    ($('slider') as HTMLInputElement).value = String(hour);
+    renderMeta(); renderStrip(); renderRisks(); refresh();
+    await addRadar();
+    if (riskListOpen) renderRiskSheet();
+  } catch { /* offline: keep what we have */ }
+  btn.classList.remove('spin');
+  renderUpdated();
+}
+function renderUpdated() {
+  if (!fc) return;
+  const mins = Math.max(0, Math.round((Date.now() - Date.parse(fc.generated)) / 60000));
+  const el = $('updated-ago');
+  el.textContent = mins < 1 ? t('updatedNow') : mins < 60 ? t('updatedMin').replace('{n}', String(mins)) : t('updatedHr').replace('{n}', String(Math.round(mins / 60)));
+  el.classList.toggle('late', mins > 45);
+}
+$('btn-refresh').addEventListener('click', () => reloadAll(true));
+setInterval(renderUpdated, 60e3);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && fc && Date.now() - Date.parse(fc.generated) > 20 * 60e3) reloadAll(false); });
 // Reload data every 15 minutes while open.
-setInterval(async () => { await loadData(); renderMeta(); renderStrip(); renderRisks(); refresh(); }, 15 * 60e3);
+setInterval(() => reloadAll(false), 15 * 60e3);

@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.3.0",
+    "date": "2026-12-05",
+    "he": ["הסליידר מזיז גם את הגשם: מכ\"ם עכשיו ותחזית גשם לשעות הבאות", "נחלים בסיכון בינוני וגבוה מקבלים תגית עם השם בשעה שנבחרה", "כפתור רענון נתונים ותצוגה של מתי עודכנו", "שיטפון צפוי ב-6 השעות הקרובות מהבהב במפה ומופיע ראשון ברשימה"],
+    "en": ["The time slider now moves the rain too: radar now, forecast rain later", "Streams at moderate/high risk get a name tag at the selected hour", "Refresh button and clear 'last updated' time", "Floods expected within 6 hours pulse on the map and top the list"]
+  },
+  {
     "version": "1.2.0",
     "date": "2026-12-04",
     "he": ["המפה לא מסתובבת: רק זום והזזה", "כפתור הסגירה נשאר גלוי גם בגלילה", "מעבר בין מפה לתצ\"א בכפתור בפינה הימנית התחתונה"],

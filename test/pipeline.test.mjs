@@ -57,6 +57,8 @@ test('update pipeline produces forecast with radar-driven high confidence', asyn
   assert.equal(fc.hours, 72);
   assert.ok(fc.sources.includes('rainviewer-radar'));
   assert.equal(fc.outlook.length, 6);
+  assert.equal(fc.rain.pts.length, 1, 'only the wet cell has a rain series');
+  assert.equal(fc.rain.v[0].length, 72);
   const wet = fc.streams.wet, dry = fc.streams.dry;
   assert.equal(wet.lv[0], '3', 'radar rain ~11.5mm/h over desert stream = high');
   assert.equal(wet.cf[0], '3', 'radar gives high confidence');

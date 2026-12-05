@@ -52,7 +52,12 @@ const outlook = regions.map(([id, he, en], k) => ({ id, he, en, days: Array.from
   const mm = Math.round(Math.max(0, (k === 3 && d === 1 ? 22 : k === 0 && d === 2 ? 18 : rnd() * 8 - 3)) * 10) / 10;
   return { date, mm, pop: Math.round(Math.min(100, mm * 8)), code: mm > 1 ? 63 : 2, tmax: 18, tmin: 9 };
 }) }));
+const rain = { pts: [], v: [] };
+for (let lat = 29.6; lat < 33.4; lat += 0.2) for (let lon = 34.3; lon < 35.9; lon += 0.2) {
+  const v = Array.from({ length: HOURS }, (_, h) => Math.round(stormAt(lon, lat, h) * 10) / 10);
+  if (v.some((x) => x > 0.1)) { rain.pts.push([Math.round(lat * 10) / 10, Math.round(lon * 10) / 10]); rain.v.push(v); }
+}
 await mkdir('public/data', { recursive: true });
 await writeFile('public/data/streams.geojson', JSON.stringify({ type: 'FeatureCollection', features }));
-await writeFile('public/data/forecast.json', JSON.stringify({ generated: new Date().toISOString(), start: now.toISOString(), hours: HOURS, models: 'demo', sources: ['demo'], demo: true, outlook, streams }));
+await writeFile('public/data/forecast.json', JSON.stringify({ generated: new Date().toISOString(), start: now.toISOString(), hours: HOURS, models: 'demo', sources: ['demo'], demo: true, outlook, streams, rain, radarTime: new Date(Date.now() - 600e3).toISOString() }));
 console.log('demo data written');

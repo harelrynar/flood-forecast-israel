@@ -149,3 +149,23 @@ body.has-banner { --top: 92px; }
 .basemap-btn.to-map { background: linear-gradient(135deg, #f2efe9 0 45%, #cfe3f3 45% 55%, #e8e4dc 55%); }
 .maplibregl-ctrl-bottom-right { bottom: 150px; }
 .card:not([hidden]) ~ .basemap-btn { display: none; }
+
+.time-label .spacer { flex: 1; }
+.refresh { background: none; border: 1px solid var(--border); border-radius: 14px; padding: 2px 10px; font-size: 12px; display: inline-flex; gap: 4px; align-items: center; color: var(--muted); }
+.refresh .ico { font-size: 15px; display: inline-block; }
+.refresh.spin .ico { animation: spin 0.8s linear infinite; }
+#updated-ago.late { color: #b3261e; font-weight: 600; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.risks-chip.imminent { background: var(--l3); color: #fff; border-color: transparent; animation: pulse 1.6s ease-in-out infinite; max-width: calc(100vw - 24px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(196,18,47,.55); } 50% { box-shadow: 0 0 0 8px rgba(196,18,47,0); } }
+.soon-box { background: #fde8eb; border: 1px solid #f3b6c0; border-radius: 14px; padding: 4px 8px 6px; margin: 8px 0 4px; color: #4a0010; }
+@media (prefers-color-scheme: dark) { .soon-box { background: #3a1018; border-color: #6b2030; color: #ffd9df; } }
+.soon-when { font-weight: 700; color: #b3001e; font-size: 13px; }
+
+.refresh, .time-label strong, .conf-pill { white-space: nowrap; }
+.radar-toggle .ico { display: none; font-size: 18px; }
+@media (max-width: 640px) {
+  .radar-toggle .lbl { display: none; } .radar-toggle .ico { display: inline; }
+  .time-label { flex-wrap: nowrap; gap: 6px; }
+  .conf-pill { font-size: 10px; padding: 1px 5px; }
+}

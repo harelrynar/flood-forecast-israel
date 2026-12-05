@@ -277,8 +277,19 @@ async function main() {
     }
   }
 
+  // Forecast rain field for the map's time slider: ensemble mean per 0.2° cell.
+  const rain = { pts: [], v: [] };
+  for (const [id, d] of ens) {
+    if (!d.members.length) continue;
+    const mean = d.members[0].map((_, h) => Math.round((d.members.reduce((a, m) => a + m[h], 0) / d.members.length) * 10) / 10);
+    if (mean.every((x) => x === 0)) continue;
+    rain.pts.push(coarseCenter(id));
+    rain.v.push(mean);
+  }
+
   const generated = new Date().toISOString();
   await writeFile(`${OUT}/forecast.json`, JSON.stringify({
+    rain,
     generated, start: start.toISOString(), hours: HOURS, models: MODELS, sources, outlook, streams: result,
     radarTime: radar?.time ?? null, ensembleTime,
   }));
