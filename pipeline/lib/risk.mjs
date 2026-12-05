@@ -24,6 +24,9 @@ export const WET_FACTOR = 0.75;
 export const RATIO_FOR_LEVEL = { 1: 0.5, 2: 1, 3: 2 };
 // Fraction of ensemble members that must reach a level to show it.
 export const MIN_PROB = 0.3;
+/** Share of ensemble members needed to show each level. "Possible flow" (level 1) is shown
+ *  from 15%: desert wadis flow from local cells the model smooths out (low confidence). */
+export const MIN_PROB_FOR_LEVEL = { 1: 0.15, 2: MIN_PROB, 3: MIN_PROB };
 
 /** Rough climate zone for a point. */
 export function climateZone(lat, lon) {
@@ -116,7 +119,7 @@ export function evaluateEnsemble(members, zone, antecedentMm = 0) {
     let lv = 0, p = 0;
     for (const k of [3, 2, 1]) {
       const frac = r.filter((x) => x >= RATIO_FOR_LEVEL[k]).length / r.length;
-      if (frac >= MIN_PROB) { lv = k; p = frac; break; }
+      if (frac >= MIN_PROB_FOR_LEVEL[k]) { lv = k; p = frac; break; }
     }
     if (lv === 0) {
       p = r.filter((x) => x >= RATIO_FOR_LEVEL[1]).length / r.length;

@@ -48,9 +48,9 @@ test('wet antecedent lowers thresholds', () => {
 
 test('minority of members does not raise level', () => {
   const wet = zeros(72); wet[10] = 40;
-  const r = evaluateEnsemble([wet, zeros(72), zeros(72), zeros(72), zeros(72)], 'arid');
+  const r = evaluateEnsemble([wet, ...Array(9).fill(zeros(72))], 'arid');
   assert.equal(r.level[10], 0);
-  assert.equal(r.prob[10], 0.2);
+  assert.equal(r.prob[10], 0.1);
 });
 
 test('observations override with high confidence', () => {
@@ -103,4 +103,13 @@ test('radar palette decoding', () => {
   assert.equal(pixelToDbz(10, 200, 10, 255), null); // not in palette
   assert.ok(Math.abs(dbzToRate(40) - 11.5) < 0.6);
   assert.ok(dbzToRate(65) === dbzToRate(55));
+});
+
+test('possible flow is shown from 15% of members, with low confidence', () => {
+  const wet = zeros(72); wet[5] = 10; // 10mm in 1h in the desert: level 2 alone
+  const dry = zeros(72);
+  const members = [wet, wet, ...Array(10).fill(dry)]; // 2 of 12 = 17%
+  const r = evaluateEnsemble(members, 'arid');
+  assert.equal(r.level[5], 1);
+  assert.equal(r.conf[5], CONF.LOW);
 });
