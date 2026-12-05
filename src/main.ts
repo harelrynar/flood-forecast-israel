@@ -12,7 +12,7 @@ import { initAnalytics, track } from './analytics';
 
 const BASE = import.meta.env.BASE_URL;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const LV_COLORS = ['#8fb3cf', '#f2c230', '#f07f1d', '#c4122f'];
+const LV_COLORS = ['#4f86b8', '#f2c230', '#f07f1d', '#c4122f'];
 const RED = '#e8001c';
 
 let fc: Forecast;
@@ -151,7 +151,7 @@ function addLayers() {
   const color = ['case', ['==', ['get', 'soon'], 1], RED,
     ['match', ['get', 'lv'], 1, LV_COLORS[1], 2, LV_COLORS[2], 3, LV_COLORS[3], LV_COLORS[0]]] as any;
   const wlv = ['max', ['get', 'lv'], ['*', ['get', 'soon'], 2.5]];
-  const width = ['interpolate', ['linear'], ['zoom'], 6, ['+', 0.8, ['*', wlv, 1.2]], 11, ['+', 2, ['*', wlv, 2]]] as any;
+  const width = ['interpolate', ['linear'], ['zoom'], 6, ['+', 1.2, ['*', wlv, 1.2]], 11, ['+', 2.4, ['*', wlv, 2]]] as any;
   const opacity = ['match', ['get', 'cf'], 3, 1, 2, 0.85, 0.6] as any;
   map.addLayer({ id: 'streams-sel', type: 'line', source: 'streams', filter: ['==', ['get', 'sel'], 1],
     paint: { 'line-color': '#1b75bb', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 7, 11, 12], 'line-opacity': 0.35 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
