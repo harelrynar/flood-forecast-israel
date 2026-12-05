@@ -647,7 +647,10 @@ async function addRadar() {
       attribution: '<a href="https://www.rainviewer.com/" target="_blank">RainViewer</a>' });
     map.addLayer({ id: 'radar', type: 'raster', source: 'radar', paint: { 'raster-opacity': 0.6 } }, 'streams-sel');
     radarTime = new Date(frame.time * 1000).toISOString();
-  } catch { /* radar is optional */ }
+  } catch {
+    // Radar is optional; try again shortly (mobile networks drop requests).
+    setTimeout(() => { if (!map.getLayer('radar')) addRadar(); }, 30000);
+  }
   updateRain();
 }
 function setRadarVisibility() { updateRain(); }
