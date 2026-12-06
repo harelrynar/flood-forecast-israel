@@ -254,7 +254,8 @@ export const round2 = (x) => Math.round(x * 100) / 100;
 export const CURVE_NUMBER = { arid: 88, semiarid: 84, mediterranean: 74 };
 /** Infiltration capacity for short bursts (mm/h): rain above it runs off even on dry ground. */
 export const BURST_LOSS = { arid: 6, semiarid: 9, mediterranean: 16 };
-const cnWet = (cn) => (23 * cn) / (10 + 0.13 * cn);
+// Wet soils: halfway to the AMC-III value (the full step overstates runoff from a few rainy days).
+const cnWet = (cn) => cn + 0.5 * ((23 * cn) / (10 + 0.13 * cn) - cn);
 
 /** SCS-CN runoff depth (mm) for an event rain total P (mm). */
 export function scsRunoff(p, cn) {
@@ -310,7 +311,9 @@ export function outletDischarge(parts, n, spread = 1) {
  *  Mediterranean outlets carry more water in normal winter flow, so need more to flood. */
 export function dischargeThresholds(area, outletZone) {
   const q2 = 0.5 * Math.max(area, 1) ** 0.7 * (outletZone === 'mediterranean' ? 1.5 : 1);
-  return { 1: Math.max(1, 0.1 * q2), 2: q2, 3: 4 * q2 };
+  // Desert wadis: any water reaching the outlet is news. Mediterranean streams flow every
+  // winter, so "flow" there means a marked rise.
+  return { 1: Math.max(1, (outletZone === 'mediterranean' ? 0.3 : 0.1) * q2), 2: q2, 3: 4 * q2 };
 }
 
 /** Discharge as a ratio on the rain-threshold scale (0.5 flow, 1 flood, 2 big flood). */
