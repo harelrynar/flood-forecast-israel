@@ -12,8 +12,8 @@ export const CONF = { LOW: 1, MEDIUM: 2, HIGH: 3 };
 // which stands in for the time water keeps flowing.
 export const THRESHOLDS = {
   arid: { 1: 8, 3: 12, 6: 16 },
-  semiarid: { 1: 15, 3: 22, 6: 30, 12: 38 },
-  mediterranean: { 1: 25, 3: 35, 6: 50, 24: 70 },
+  semiarid: { 1: 12, 3: 18, 6: 25, 12: 32 },
+  mediterranean: { 1: 20, 3: 30, 6: 40, 24: 60 },
 };
 export const windowsFor = (zone) => Object.keys(THRESHOLDS[zone]).map(Number);
 // Wet soils lower the thresholds.
@@ -34,6 +34,7 @@ export function climateZone(lat, lon) {
   if (lon > 35.25 && lat < 31.95) return 'arid'; // Judean desert, Dead Sea
   if (lon > 35.45 && lat < 32.45) return 'arid'; // Lower Jordan valley
   if (lat < 31.6) return 'semiarid'; // Northern Negev, Lachish
+  if (lat < 31.85 && lon < 34.95) return 'semiarid'; // Loess of the southern coastal plain (Shikma, Avtah, Lachish)
   if (lon > 35.3 && lat < 32.5) return 'semiarid'; // Eastern slopes
   return 'mediterranean';
 }

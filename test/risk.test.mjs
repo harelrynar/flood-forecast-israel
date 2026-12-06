@@ -38,7 +38,7 @@ test('heavy desert rain in all members gives high level', () => {
 test('same rain in mediterranean zone is lower', () => {
   const s = zeros(72); s[5] = 15; s[6] = 15;
   const r = evaluateEnsemble([s, s, s], 'mediterranean');
-  assert.equal(r.level[6], 1);
+  assert.ok(r.level[6] < 3, "lower than the same burst in the desert (level 3)");
 });
 
 test('wet antecedent lowers thresholds', () => {

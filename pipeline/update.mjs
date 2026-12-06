@@ -22,7 +22,9 @@ const HOURS = 72;
 // Hours of past rain kept in front of each series: water that fell upstream a few hours
 // ago is still on its way, and rolling rain totals need the recent past.
 const PRE = 24;
-const MODELS = process.env.ENSEMBLE_MODELS || 'icon_seamless';
+// Two ensembles (40 ICON + 51 ECMWF members): ICON alone misses rain east of the
+// Judean watershed that ECMWF often has, and vice versa.
+const MODELS = process.env.ENSEMBLE_MODELS || 'icon_seamless,ecmwf_ifs025';
 const KEY = process.env.OPEN_METEO_API_KEY;
 const ENS_URL = KEY ? 'https://customer-ensemble-api.open-meteo.com/v1/ensemble' : 'https://ensemble-api.open-meteo.com/v1/ensemble';
 const FC_URL = KEY ? 'https://customer-api.open-meteo.com/v1/forecast' : 'https://api.open-meteo.com/v1/forecast';

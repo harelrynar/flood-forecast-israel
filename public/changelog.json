@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.7.0",
+    "date": "2026-12-06",
+    "he": ["תחזית הגשם מבוססת עכשיו על שני מודלים: ICON ו-ECMWF (91 תרחישים)", "כיול ספי הגשם: ספים נמוכים יותר באזור הים התיכוני ובחצי-צחיח, והלס של השפלה הדרומית (שקמה, אבטח, לכיש) מחושב כחצי-צחיח"],
+    "en": ["Rain forecast now combines two ensembles: ICON and ECMWF (91 scenarios)", "Recalibrated rain thresholds: lower in Mediterranean and semi-arid areas; the loess of the southern coastal plain (Shikma, Avtah, Lachish) is treated as semi-arid"]
+  },
+  {
     "version": "1.6.1",
     "date": "2026-12-06",
     "he": ["גשם שכבר ירד ב-24 השעות האחרונות נספר בחישוב: מים שעוד זורמים במורד האגן לא נעלמים מהתחזית"],
