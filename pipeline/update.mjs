@@ -8,7 +8,8 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { cellCenter, haversineKm } from './lib/geo.mjs';
 import {
   evaluateEnsemble, catchmentSeries, applyObservation, flowWindow, peakDischarge, lagHours,
-  basinZone, zoneScale, routedBasinSeries, climateZone, CONF,
+  basinZone, climateZone, CONF, quantile, WET_ANTECEDENT_MM,
+  runoffSeries, outletDischarge, dischargeThresholds, dischargeRatio, evaluateRatios, TRANSMISSION_LOSS,
 } from './lib/risk.mjs';
 import { fetchImsObservations } from './lib/ims.mjs';
 import { fetchRadarRain } from './lib/radar.mjs';
@@ -357,11 +358,26 @@ async function main() {
 
   const result = {};
   const alerts = [];
+  // Agreement with the official forecast by region (model alone, next 48 hours), for the log.
+  const cmp = {};
+  const regionOf = (f) => {
+    const c = f.geometry.coordinates.flat(2);
+    let x = 0, y = 0;
+    for (let i = 0; i < c.length; i += 2) { x += c[i]; y += c[i + 1]; }
+    x /= c.length / 2; y /= c.length / 2;
+    if (y < 30.9) return 'arava-eilat';
+    if (y < 31.35) return x > 35.2 ? 'dead-sea-south' : 'negev';
+    if (y < 31.9 && x > 35.25) return 'dead-sea-judean-desert';
+    if (y < 32.5 && x > 35.4) return 'jordan-valley';
+    if (y < 31.8 && x < 34.95) return 'south-coast';
+    if (y >= 32.6 && x > 35.55) return 'golan';
+    return y >= 32.5 ? 'north' : 'center-mountains';
+  };
   for (const f of streams.features) {
     const { sid, km, he, en } = f.properties;
     const basin = basins[sid];
     const cells = cellsOf(f);
-    let r, zone, antecedent, lagMax, area = null;
+    let r, zone, antecedent, lagMax, area = null, outletZone = null, qPeak = null;
     if (basin) {
       // Group the basin's 0.1° parts by ensemble cell (0.2°).
       const byCoarse = new Map();
@@ -380,14 +396,30 @@ async function main() {
       const tot = groups.reduce((s, g) => s + g.area, 0);
       antecedent = groups.reduce((s, g) => s + g.area * ens.get(g.id).antecedent, 0) / tot;
       lagMax = Math.max(...groups.map((g) => g.lagArea / g.area));
+      // Runoff from each part of the basin by its own ground, routed to the outlet.
+      outletZone = climateZone(basin.outlet[1], basin.outlet[0]);
+      const th = dischargeThresholds(area, outletZone);
+      const wet = antecedent >= WET_ANTECEDENT_MM;
       const nMembers = Math.min(...groups.map((g) => ens.get(g.id).members.length));
-      const members = [];
+      const ratios = [], rainM = [], peaks = [];
       for (let m = 0; m < nMembers; m++) {
-        members.push(routedBasinSeries(groups.map((g) => ({
-          series: ens.get(g.id).withPast[m], w: g.area / tot, lag: Math.round(g.lagArea / g.area), scale: zoneScale(zone, g.zone),
-        })), PRE + HOURS));
+        const n = PRE + HOURS;
+        const parts = groups.map((g) => {
+          const lag = g.lagArea / g.area;
+          return { runoff: runoffSeries(ens.get(g.id).withPast[m], g.zone, wet), area: g.area, lag: Math.round(lag), keep: Math.exp(-TRANSMISSION_LOSS[outletZone] * lag) };
+        });
+        const q = outletDischarge(parts, n, Math.max(1, 0.25 * lagMax));
+        ratios.push(q.map((x) => dischargeRatio(x, th)));
+        peaks.push(Math.max(...q.slice(PRE)));
+        const rain = new Array(n).fill(0);
+        for (const g of groups) {
+          const sr = ens.get(g.id).withPast[m];
+          for (let i = 0; i < n; i++) rain[i] += (sr[i] || 0) * g.area / tot;
+        }
+        rainM.push(rain);
       }
-      r = evaluateEnsemble(members, zone, antecedent, PRE);
+      r = evaluateRatios(ratios, rainM, PRE);
+      qPeak = Math.round(quantile(peaks.sort((a, b) => a - b), 0.9));
     } else {
       zone = f.properties.zone;
       const cellData = [...new Set(cells.map(coarse))].map((c) => ens.get(c)).filter((d) => d && d.members.length);
@@ -404,6 +436,11 @@ async function main() {
     // With a basin, levels are already timed at the outlet: the window only adds the recession.
     // Official forecast: never show less than the IMS level; where it raises ours, medium confidence.
     const of = official.get(sid);
+    if (of) {
+      const reg = regionOf(f);
+      cmp[reg] ??= { ims: 0, both: 0, modelOnly: 0 };
+      if (of.lv.slice(0, 48).some((x) => x > 0)) { cmp[reg].ims++; if (r.level.slice(0, 48).some((x) => x > 0)) cmp[reg].both++; }
+    } else if (r.level.slice(0, 48).some((x) => x > 0)) { const reg = regionOf(f); cmp[reg] ??= { ims: 0, both: 0, modelOnly: 0 }; cmp[reg].modelOnly++; }
     if (of) {
       for (let h = 0; h < r.level.length; h++) {
         if (of.lv[h] > r.level[h]) { r.level[h] = of.lv[h]; r.conf[h] = Math.max(r.conf[h], CONF.MEDIUM); }
@@ -426,7 +463,7 @@ async function main() {
       ant: Math.round(antecedent),
       win,
       lag: basin ? Math.round(lagMax * 10) / 10 : lagHours(km),
-      q: maxLv > 0 ? peakDischarge(peakI, km, zone, antecedent, area) : 0,
+      q: maxLv > 0 ? (qPeak ?? peakDischarge(peakI, km, zone, antecedent, area)) : 0,
       obs: r.observed || null,
       ...(basin ? { area: Math.round(area), bz: zone } : {}),
       ...(rep.length ? { rep: rep[rep.length - 1].time } : {}),
@@ -457,6 +494,7 @@ async function main() {
     radarTime: radar?.time ?? null, ensembleTime, official: officialMeta,
   }));
   await writeFile(`${OUT}/alerts.json`, JSON.stringify({ generated, alerts }));
+  for (const [k, v] of Object.entries(cmp)) console.log(`vs IMS ${k}: IMS ${v.ims}, model also ${v.both}, model only ${v.modelOnly}`);
   console.log(`streams evaluated: ${Object.keys(result).length}, alerts(24h, >=moderate): ${alerts.length}`);
 }
 

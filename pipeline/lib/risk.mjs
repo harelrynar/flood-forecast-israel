@@ -242,3 +242,103 @@ export function flowWindow(level, lengthKm, minLevel = 1, lagH = null) {
 
 export const round1 = (x) => Math.round(x * 10) / 10;
 export const round2 = (x) => Math.round(x * 100) / 100;
+
+// ---------------------------------------------------------------------------
+// Runoff model for streams with a drainage basin.
+// Rain on each part of the basin becomes runoff according to that part's own ground
+// (desert rock sheds water, Mediterranean soil and karst soak it up), the runoff travels
+// down to the outlet, and the flood is judged by the discharge there. So rain in
+// Jerusalem reaches the Kidron's outlet at the Dead Sea hours later, at full volume.
+
+/** SCS curve numbers (normal soil moisture). Wet soils use the AMC-III value. */
+export const CURVE_NUMBER = { arid: 88, semiarid: 84, mediterranean: 74 };
+/** Infiltration capacity for short bursts (mm/h): rain above it runs off even on dry ground. */
+export const BURST_LOSS = { arid: 6, semiarid: 9, mediterranean: 16 };
+const cnWet = (cn) => (23 * cn) / (10 + 0.13 * cn);
+
+/** SCS-CN runoff depth (mm) for an event rain total P (mm). */
+export function scsRunoff(p, cn) {
+  const s = 25400 / cn - 254, ia = 0.2 * s;
+  return p > ia ? (p - ia) ** 2 / (p + 0.8 * s) : 0;
+}
+
+/** Hourly runoff depth (mm/h): curve number on the last 24 hours of rain, or the
+ *  excess of a burst over the infiltration capacity, whichever is larger. */
+export function runoffSeries(rain, zone, wet = false) {
+  const cn = wet ? cnWet(CURVE_NUMBER[zone]) : CURVE_NUMBER[zone];
+  const ev = rollingSum(rain, 24);
+  const out = new Array(rain.length).fill(0);
+  let prev = 0;
+  for (let i = 0; i < rain.length; i++) {
+    const q = scsRunoff(ev[i], cn);
+    out[i] = Math.max(q - prev, (rain[i] || 0) - BURST_LOSS[zone], 0);
+    prev = q;
+  }
+  return out;
+}
+
+/** Share of the flow lost per hour of travel into the channel bed (desert wadis lose a lot
+ *  into their gravel; Mediterranean channels little). Keyed by the outlet's zone. */
+export const TRANSMISSION_LOSS = { arid: 0.08, semiarid: 0.05, mediterranean: 0.02 };
+
+/**
+ * Discharge at the outlet (m³/s) per hour. parts: [{runoff (mm/h), area (km²), lag (h), keep (0-1)}].
+ * The hydrograph is spread over a triangle of half-width `spread` hours (attenuation).
+ */
+export function outletDischarge(parts, n, spread = 1) {
+  const vol = new Array(n).fill(0);
+  for (const p of parts) {
+    for (let i = 0; i < n; i++) {
+      const j = i - p.lag;
+      if (j >= 0 && p.runoff[j]) vol[i] += p.runoff[j] * p.area * (p.keep ?? 1); // mm·km² = 1000 m³
+    }
+  }
+  const k = Math.max(0, Math.round(spread));
+  const w = [];
+  for (let d = -k; d <= k; d++) w.push(k + 1 - Math.abs(d));
+  const ws = w.reduce((a, b) => a + b, 0);
+  const out = new Array(n).fill(0);
+  for (let i = 0; i < n; i++) {
+    let v = 0;
+    for (let d = -k; d <= k; d++) if (i - d >= 0 && i - d < n) v += vol[i - d] * w[d + k];
+    out[i] = ((v / ws) * 1000) / 3600;
+  }
+  return out;
+}
+
+/** Discharge (m³/s) for "flow", "flood" and "big flood" at an outlet draining `area` km².
+ *  Mediterranean outlets carry more water in normal winter flow, so need more to flood. */
+export function dischargeThresholds(area, outletZone) {
+  const q2 = 0.5 * Math.max(area, 1) ** 0.7 * (outletZone === 'mediterranean' ? 1.5 : 1);
+  return { 1: Math.max(1, 0.1 * q2), 2: q2, 3: 4 * q2 };
+}
+
+/** Discharge as a ratio on the rain-threshold scale (0.5 flow, 1 flood, 2 big flood). */
+export function dischargeRatio(q, th) {
+  if (q < th[1]) return (0.5 * q) / th[1];
+  if (q < th[2]) return 0.5 + (0.5 * (q - th[1])) / (th[2] - th[1]);
+  if (q < th[3]) return 1 + (q - th[2]) / (th[3] - th[2]);
+  return (2 * q) / th[3];
+}
+
+/** Like evaluateEnsemble, from per-member ratio series; `rain` members feed the chart. */
+export function evaluateRatios(ratios, rain, pastHours = 0) {
+  const n = ratios[0]?.length ?? 0;
+  const level = [], prob = [], conf = [], median = [], p90 = [];
+  for (let i = pastHours; i < n; i++) {
+    const r = ratios.map((s) => s[i]);
+    let lv = 0, p = 0;
+    for (const k of [3, 2, 1]) {
+      const frac = r.filter((x) => x >= RATIO_FOR_LEVEL[k]).length / r.length;
+      if (frac >= MIN_PROB_FOR_LEVEL[k]) { lv = k; p = frac; break; }
+    }
+    if (lv === 0) p = r.filter((x) => x >= RATIO_FOR_LEVEL[1]).length / r.length;
+    level.push(lv);
+    prob.push(Math.round(p * 100) / 100);
+    conf.push(confidenceFor(i - pastHours, p, lv));
+    const vals = rain.map((m) => m[i] || 0).sort((a, b) => a - b);
+    median.push(round1(quantile(vals, 0.5)));
+    p90.push(round1(quantile(vals, 0.9)));
+  }
+  return { level, prob, conf, median, p90 };
+}

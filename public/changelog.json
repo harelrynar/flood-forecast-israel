@@ -1,5 +1,19 @@
 [
   {
+    "version": "2.0.0",
+    "date": "2026-12-06",
+    "he": [
+      "מודל חדש: הגשם בכל חלק של אגן הניקוז הופך לנגר לפי סוג השטח (מדבר, ספר, הר ים-תיכוני), זורם למוצא הנחל, והשיטפון נקבע לפי הספיקה במוצא",
+      "גשם בהר (למשל בירושלים) מגיע במלואו לנחלי ים המלח והבקעה, ולא נמהל יותר בממוצע עם המדבר היבש",
+      "הספיקה בכרטיס הנחל מחושבת עכשיו מהמודל הזה"
+    ],
+    "en": [
+      "New model: rain on each part of the basin becomes runoff according to the ground (desert, steppe, Mediterranean hills), flows to the outlet, and floods are judged by the discharge there",
+      "Rain in the mountains (e.g. Jerusalem) now fully reaches the Dead Sea and Jordan Valley streams instead of being averaged away with the dry desert",
+      "The stream card's discharge now comes from this model"
+    ]
+  },
+  {
     "version": "1.9.0",
     "date": "2026-12-06",
     "he": [
