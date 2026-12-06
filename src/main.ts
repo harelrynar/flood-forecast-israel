@@ -20,7 +20,8 @@ let streams: GeoJSON.FeatureCollection<GeoJSON.MultiLineString, StreamProps>;
 let streamsVer = '';
 type Report = { name: string; sids: string[]; title: string; link: string; source: string; time: string };
 type Season = { start: string; updated: string; reports: number; hit: number; partial: number; miss: number; unknown: number; falseAlarms: number };
-let reports: { recent: Report[]; season: Season | null } = { recent: [], season: null };
+type Closure = { roads: string[]; sids: string[]; title: string; link: string; source: string; time: string };
+let reports: { recent: Report[]; closures?: Closure[]; season: Season | null } = { recent: [], season: null };
 const REPORT_SHOW_H = 48;
 /** News reports of a flood on this stream in the last 48 hours, newest first. */
 function reportsFor(sid: string): Report[] {
@@ -325,6 +326,7 @@ function renderRiskSheet() {
     <h2>${t('topRisks')}</h2>
     <div class="meta">${list.length ? `${list.length} ${t('streamsAtRisk')}` : t('noRisks')}</div>
     ${soonHtml}
+    ${closuresHtml()}
     ${reportedHtml()}
     ${groups.map((g) => `<div class="group-h"><i class="dot l${g.lv}"></i> ${t(`level${g.lv}` as Key)} (${g.items.length})</div>
       <ul class="nearby">${g.items.map((x) => `<li><button data-sid="${x.p.sid}"><span class="nm">${streamName(x.p)}</span>
@@ -341,6 +343,17 @@ function reportsHtml(sid: string) {
   return `<div class="reports-box"><div class="group-h">📰 ${t('reportsTitle')}</div><ul>${rs.slice(0, 3).map((r) =>
     `<li><a href="${escapeHtml(r.link)}" target="_blank" rel="noopener">${escapeHtml(r.title)}</a>
       <span class="small">${escapeHtml(r.source)} · ${fmtTime(new Date(r.time))}</span></li>`).join('')}</ul>
+    <div class="small">${t('reportsNote')}</div></div>`;
+}
+
+/** Police road closures because of floods, from the news in the last 24 hours. */
+function closuresHtml(sid?: string) {
+  const cs = (reports.closures ?? []).filter((c) => (!sid || c.sids.includes(sid)) && Date.now() - Date.parse(c.time) < 24 * 3600e3)
+    .sort((a, b) => b.time.localeCompare(a.time)).slice(0, 5);
+  if (!cs.length) return '';
+  return `<div class="reports-box closures"><div class="group-h">🚧 ${t('closuresTitle')} (${cs.length})</div><ul>${cs.map((c) =>
+    `<li><strong>${c.roads.map((r) => `${t('road')} ${escapeHtml(r)}`).join(', ')}</strong> · <a href="${escapeHtml(c.link)}" target="_blank" rel="noopener">${escapeHtml(c.title)}</a>
+      <span class="small">${escapeHtml(c.source)} · ${fmtTime(new Date(c.time))}</span></li>`).join('')}</ul>
     <div class="small">${t('reportsNote')}</div></div>`;
 }
 
@@ -416,6 +429,7 @@ function renderCard() {
       <span class="conf-pill c${cf}" title="${t(`conf${cf}d` as Key)}">${t(`conf${cf}` as Key)}</span></div>
     <div class="small">${t(`conf${cf}d` as Key)}</div>
     ${reportsHtml(p.sid)}
+    ${closuresHtml(p.sid)}
     ${officialHtml(s, from, at)}
     <div class="stats">${stats}</div>
     <div class="chart-title">${t('rainChart')}</div>

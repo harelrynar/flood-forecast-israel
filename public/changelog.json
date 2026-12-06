@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.9.0",
+    "date": "2026-12-06",
+    "he": [
+      "בדיקה כל 15 דקות של דיווחים בזמן אמת: חסימות כבישים של המשטרה בגלל שיטפונות ודיווחים על זרימה בנחלים, מכותרות החדשות",
+      "נחל שדווח בו שיטפון בשלוש השעות האחרונות מסומן בסיכון בינוני לפחות, ברמת סמך גבוהה",
+      "רשימת הכבישים החסומים מופיעה ברשימת הסיכונים ובכרטיס הנחל"
+    ],
+    "en": [
+      "Every 15 minutes: live police road closures due to floods and stream flow reports from news headlines",
+      "A stream with a flood reported in the last 3 hours is marked at least moderate, with high confidence",
+      "Closed roads appear in the risk list and on the stream card"
+    ]
+  },
+  {
     "version": "1.8.0",
     "date": "2026-12-06",
     "he": [

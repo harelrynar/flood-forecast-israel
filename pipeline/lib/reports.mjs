@@ -152,3 +152,20 @@ export function summarize(scored, alarmsByDay, zoneOf) {
     zones, suggestions,
   };
 }
+
+// Live checks (every forecast run): police road closures and flood reports as they
+// reach the news. Police statements on closures are carried by the news sites within
+// minutes; Google News RSS aggregates them.
+export const LIVE_QUERIES = [
+  'שיטפון בנחל', 'זרימה בנחל', 'שטפונות', 'כביש נחסם שיטפונות', 'נחסם לתנועה שיטפון', 'משטרה חסמה כביש שיטפון',
+];
+const CLOSED = /(נחסם|נחסמ|נסגר|נסגרו|חסימת|חסום|חסומים|סגירת)/;
+const WET = /(שיטפון|שטפון|שיטפונות|שטפונות|הצפ|הוצף|זרימ|גשם|גשמים|מזג האוויר|סערה)/;
+
+/** Roads a headline says are closed because of floods/rain: ['90', '31'] or []. */
+export function closedRoads(title) {
+  if (!CLOSED.test(title) || !WET.test(title)) return [];
+  const roads = [...title.matchAll(/כביש(?:ים)?\s*(?:מס(?:פר|')?\s*)?(\d{1,3})(?:\s*(?:ו-?|,)\s*(\d{1,3}))?/g)]
+    .flatMap((m) => [m[1], m[2]]).filter(Boolean);
+  return [...new Set(roads)];
+}

@@ -14,6 +14,8 @@ import { fetchImsObservations } from './lib/ims.mjs';
 import { fetchRadarRain } from './lib/radar.mjs';
 import { existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { collectLive, mergeLive } from './lib/live-reports.mjs';
+import { inSeason } from './lib/reports.mjs';
 import { IMS_FORECAST_URL, IMS_BASINS_URL, parseImpacts, officialLevels } from './lib/ims-forecast.mjs';
 
 // Version of the published stream network, so apps refetch it as soon as it changes.
@@ -232,15 +234,49 @@ async function fallback(reason) {
 }
 
 /** Flood reports from the last 3 days and this season's verification, from history/ (daily job). */
-async function publishReports() {
+const LIVE_FILE = '.cache/live-reports.json';
+/**
+ * Publish flood reports: the daily news history plus live reports and police road
+ * closures collected on this run (November to May). Returns the live reports.
+ */
+async function publishReports(streams) {
   const read = async (p) => { try { return JSON.parse(await readFile(p, 'utf8')); } catch { return null; } };
-  const reports = (await read('history/reports.json')) || [];
+  const history = (await read('history/reports.json')) || [];
   const ver = await read('history/verification.json');
+  let live = (await read(LIVE_FILE)) || { reports: [], closures: [] };
+  if (inSeason(Date.now()) || process.env.FORCE_LIVE) {
+    try {
+      const sidsByName = new Map();
+      for (const f of streams.features) {
+        const { he, sid } = f.properties;
+        if (!sidsByName.has(he)) sidsByName.set(he, []);
+        sidsByName.get(he).push(sid);
+      }
+      const getText = async (url) => {
+        try {
+          const r = await fetch(url, { headers: { 'User-Agent': 'flood-forecast-israel (github.com/harelrynar/flood-forecast-israel)' }, signal: AbortSignal.timeout(30000) });
+          return r.ok ? r.text() : null;
+        } catch { return null; }
+      };
+      const found = await collectLive(getText, sidsByName);
+      live = { reports: mergeLive(live.reports, found.reports), closures: mergeLive(live.closures, found.closures) };
+      await mkdir('.cache', { recursive: true });
+      await writeFile(LIVE_FILE, JSON.stringify(live));
+      console.log(`live: ${found.reports.length} stream reports, ${found.closures.length} road closures found; kept ${live.reports.length}/${live.closures.length}`);
+    } catch (e) { console.warn('Live reports failed:', String(e)); }
+  }
   const since = Date.now() - 72 * 3600e3;
+  const recent = new Map();
+  for (const r of [...history, ...live.reports]) {
+    if (Date.parse(r.time) < since) continue;
+    recent.set(`${r.name}|${r.link}`, r);
+  }
   await writeFile(`${OUT}/reports.json`, JSON.stringify({
-    recent: reports.filter((r) => Date.parse(r.time) >= since).map(({ id, ...r }) => r),
+    recent: [...recent.values()].map(({ id, ...r }) => r),
+    closures: live.closures.filter((c) => Date.parse(c.time) >= Date.now() - 24 * 3600e3).map(({ id, ...c }) => c),
     season: ver ? { start: ver.season, updated: ver.updated, ...ver.summary, zones: undefined, suggestions: undefined } : null,
   }));
+  return live.reports;
 }
 
 async function main() {
@@ -259,7 +295,7 @@ async function main() {
   const pubJson = JSON.stringify(pub);
   streamsVer = createHash('sha1').update(pubJson).digest('hex').slice(0, 10);
   await writeFile(`${OUT}/streams.geojson`, pubJson);
-  await publishReports();
+  const liveReports = await publishReports(streams);
 
   // Drainage basins (pipeline/build-basins.mjs): rain anywhere in a stream's basin counts,
   // delayed by its travel time to the outlet. Streams without one fall back to the
@@ -373,6 +409,11 @@ async function main() {
         if (of.lv[h] > r.level[h]) { r.level[h] = of.lv[h]; r.conf[h] = Math.max(r.conf[h], CONF.MEDIUM); }
       }
     }
+    // Flow reported in the news in the last 3 hours: it is happening now.
+    const rep = liveReports.filter((x) => x.sids.includes(sid) && Date.now() - Date.parse(x.time) < 3 * 3600e3);
+    if (rep.length) {
+      for (let h = 0; h < Math.min(3, r.level.length); h++) { r.level[h] = Math.max(r.level[h], 2); r.conf[h] = CONF.HIGH; }
+    }
     const win = basin ? flowWindow(r.level, km, 1, 2 + 0.3 * lagMax) : flowWindow(r.level, km);
     const peakI = Math.max(...r.p90);
     const maxLv = Math.max(...r.level);
@@ -388,6 +429,7 @@ async function main() {
       q: maxLv > 0 ? peakDischarge(peakI, km, zone, antecedent, area) : 0,
       obs: r.observed || null,
       ...(basin ? { area: Math.round(area), bz: zone } : {}),
+      ...(rep.length ? { rep: rep[rep.length - 1].time } : {}),
       ...(of ? { of: of.lv.join(''), oft: of.text, ofn: of.name } : {}),
     };
     const lv24 = Math.max(...r.level.slice(0, 24));
