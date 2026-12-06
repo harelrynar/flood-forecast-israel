@@ -5,7 +5,7 @@ import { writeFile, mkdir } from 'node:fs/promises';
 import { connectedGroups, lineLengthKm, samplePoints, simplify, cellId, round4 } from './lib/geo.mjs';
 import { climateZone, dominantZone } from './lib/risk.mjs';
 
-const MIN_KM = Number(process.argv[process.argv.indexOf('--min-km') + 1]) || 4;
+const MIN_KM = Number(process.argv[process.argv.indexOf('--min-km') + 1]) || 3;
 const ENDPOINTS = [
   'https://overpass-api.de/api/interpreter',
   'https://overpass.private.coffee/api/interpreter',
@@ -20,8 +20,8 @@ out tags geom;`;
 // Streams are kept when most of their vertices fall inside it.
 const REGION = [
   [35.10, 33.09], [35.50, 33.09], [35.57, 33.28], [35.80, 33.33], [35.85, 33.20],
-  [35.87, 32.90], [35.75, 32.72], [35.57, 32.65], [35.55, 32.40], [35.53, 32.10],
-  [35.55, 31.75], [35.53, 31.40], [35.45, 31.10], [35.40, 30.95], [35.30, 30.60],
+  [35.87, 32.90], [35.75, 32.72], [35.58, 32.65], [35.575, 32.40], [35.56, 32.10],
+  [35.56, 31.75], [35.53, 31.40], [35.45, 31.10], [35.40, 30.95], [35.30, 30.60],
   [35.15, 30.20], [35.02, 29.55], [34.95, 29.50], [34.90, 29.49], [34.70, 29.95],
   [34.55, 30.40], [34.40, 30.85], [34.27, 31.22], [34.25, 31.32], [34.48, 31.60],
   [34.68, 31.95], [34.80, 32.30], [34.92, 32.80], [35.00, 32.95], [35.10, 33.09],
@@ -114,11 +114,12 @@ for (const el of data.elements) {
 }
 
 const features = [];
+const dropped = [];
 for (const [he, { en, ways }] of byName) {
   if (EXCLUDE.has(he)) continue;
   for (const group of connectedGroups(ways)) {
     const lengthKm = group.reduce((s, w) => s + lineLengthKm(w), 0);
-    if (lengthKm < MIN_KM) continue;
+    if (lengthKm < MIN_KM) { dropped.push(`${he} ${lengthKm.toFixed(1)}`); continue; }
     const cells = new Set();
     const zones = [];
     for (const w of group) {
@@ -149,3 +150,5 @@ await mkdir('data', { recursive: true });
 await writeFile('data/streams.geojson', JSON.stringify({ type: 'FeatureCollection', features }));
 const cells = new Set(features.flatMap((f) => f.properties.cells));
 console.log(`streams: ${features.length}, forecast cells: ${cells.size}`);
+console.log(`dropped (shorter than ${MIN_KM} km): ${dropped.length}`);
+console.log(dropped.sort().join('; '));

@@ -58,18 +58,33 @@ function perpDist([x, y], [x1, y1], [x2, y2]) {
 }
 
 /** Join ways (arrays of [lon,lat]) that share endpoints into connected groups. */
-export function connectedGroups(ways) {
+/**
+ * Group ways that touch: an end of one way lies within tolKm of any vertex of another
+ * (covers shared nodes, T-junctions and small mapping gaps).
+ */
+export function connectedGroups(ways, tolKm = 0.3) {
   const parent = ways.map((_, i) => i);
   const find = (i) => (parent[i] === i ? i : (parent[i] = find(parent[i])));
-  const key = (c) => `${c[0].toFixed(5)},${c[1].toFixed(5)}`;
-  const byNode = new Map();
-  ways.forEach((w, i) => {
-    for (const c of [w[0], w[w.length - 1]]) {
-      const k = key(c);
-      if (byNode.has(k)) parent[find(i)] = find(byNode.get(k));
-      else byNode.set(k, i);
-    }
+  const tol2 = (tolKm / 111) ** 2;
+  const near = ([x1, y1], [x2, y2]) => {
+    const dx = (x1 - x2) * Math.cos((y1 * Math.PI) / 180), dy = y1 - y2;
+    return dx * dx + dy * dy <= tol2;
+  };
+  const box = ways.map((w) => {
+    let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const [x, y] of w) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    const p = tolKm / 90;
+    return [x0 - p, y0 - p, x1 + p, y1 + p];
   });
+  const inBox = ([x, y], b) => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3];
+  for (let i = 0; i < ways.length; i++) {
+    for (const end of [ways[i][0], ways[i][ways[i].length - 1]]) {
+      for (let j = 0; j < ways.length; j++) {
+        if (j === i || find(i) === find(j) || !inBox(end, box[j])) continue;
+        if (ways[j].some((c) => near(end, c))) parent[find(i)] = find(j);
+      }
+    }
+  }
   const groups = new Map();
   ways.forEach((w, i) => {
     const r = find(i);
