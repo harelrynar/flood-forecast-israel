@@ -68,6 +68,7 @@ function nowHourUtc() {
 }
 
 const CACHE = '.cache/ensemble.json';
+const FAIL_MARK = '.cache/ensemble-failed-at';
 const MAX_AGE_H = Number(process.env.ENSEMBLE_MAX_AGE_H || 6);
 const STALE_OK_H = 30; // on API failure, a cached run up to this old still covers 72h
 
@@ -83,14 +84,22 @@ async function rawEnsemble(cellIds) {
   if (existsSync(CACHE)) {
     const c = JSON.parse(await readFile(CACHE, 'utf8'));
     const ageH = (Date.now() - Date.parse(c.fetchedAt)) / 3600e3;
-    if (c.models === MODELS && c.outlook && cellIds.every((id) => c.cells[id])) {
-      if (ageH < MAX_AGE_H) { console.log(`using cached ensemble from ${c.fetchedAt}`); return c; }
-      if (ageH < STALE_OK_H) cached = c;
-    }
+    const sameSetup = c.models === MODELS && cellIds.every((id) => c.cells[id]);
+    if (sameSetup && c.outlook && ageH < MAX_AGE_H) { console.log(`using cached ensemble from ${c.fetchedAt}`); return c; }
+    // Any recent cache (even from other models or fewer cells) beats no forecast.
+    if (c.outlook && ageH < STALE_OK_H) cached = c;
+  }
+  // After a failed fetch, wait before hammering the free API again.
+  const failedAt = existsSync(FAIL_MARK) ? Number(await readFile(FAIL_MARK, 'utf8')) : 0;
+  if (cached && Date.now() - failedAt < 45 * 60e3) {
+    console.warn(`ensemble fetch failed ${Math.round((Date.now() - failedAt) / 60e3)} min ago; using cache from ${cached.fetchedAt}`);
+    return cached;
   }
   try {
     return await fetchRawEnsemble(cellIds);
   } catch (e) {
+    await mkdir('.cache', { recursive: true });
+    await writeFile(FAIL_MARK, String(Date.now()));
     if (!cached) throw e;
     console.warn(`ensemble fetch failed (${String(e).slice(0, 120)}); using cache from ${cached.fetchedAt}`);
     return cached;
@@ -104,7 +113,7 @@ async function fetchRawEnsemble(cellIds) {
     const batch = cellIds.slice(b, b + 50);
     const pts = batch.map(coarseCenter);
     const url = withKey(`${ENS_URL}?latitude=${pts.map((p) => p[0]).join(',')}&longitude=${pts.map((p) => p[1]).join(',')}` +
-      `&hourly=precipitation&models=${MODELS}&past_days=3&forecast_days=5&timezone=GMT`);
+      `&hourly=precipitation&models=${MODELS}&past_days=3&forecast_days=4&timezone=GMT`);
     let res = await getJson(url);
     if (!Array.isArray(res)) res = [res];
     res.forEach((loc, k) => {
