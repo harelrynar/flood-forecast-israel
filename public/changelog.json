@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.5.3",
+    "date": "2026-12-06",
+    "he": ["נוספו נחלים קצרים (מ-3 ק\"מ) ונחלים שמופו בקטעים, למשל נחל תלכיד: 705 נחלים במקום 622"],
+    "en": ["Added short streams (from 3 km) and streams mapped in pieces, e.g. Nahal Talkid: 705 streams, up from 622"]
+  },
+  {
     "version": "1.5.2",
     "date": "2026-12-06",
     "he": ["הוסתרה התווית \"השטחים הפלסטיניים\" במפה"],
