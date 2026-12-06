@@ -34,7 +34,7 @@ const dict = {
     disclaimer: 'זו אינה מערכת התרעה רשמית. התחזית מחושבת אוטומטית ממודלים מטאורולוגיים ועלולה לטעות, במיוחד מעבר ל-24 שעות. שטפון יכול להגיע מגשם שירד רחוק ממך, גם בשמיים בהירים. לפני יציאה לנחלים בדקו את התחזיות וההתרעות הרשמיות של השירות המטאורולוגי, ואל תיכנסו לנחל זורם. בחירום: 100 / 101 / 102.',
     official: 'התרעות רשמיות של השירות המטאורולוגי', understood: 'הבנתי',
     about: 'אודות ומקורות', play: 'הפעל', pause: 'עצור', close: 'סגור', search: 'חיפוש נחל',
-    sources: 'מקורות (כולם חינמיים): תחזית אנסמבל Open-Meteo (מודל ICON של שירות מזג האוויר הגרמני), מכ"ם גשם RainViewer, רשת נחלים OpenStreetMap. ספיקות הן הערכה ממודל, לא מדידה.',
+    sources: 'מקורות (כולם חינמיים): תחזית אנסמבל Open-Meteo (מודל ICON של שירות מזג האוויר הגרמני), מכ"ם גשם RainViewer, תחזית השיטפונות הרשמית של השירות המטאורולוגי, רשת נחלים OpenStreetMap. ספיקות הן הערכה ממודל, לא מדידה.',
     method: 'שיטה: לכל נחל מחושב אגן הניקוז שלו ממודל גובה. הגשם בכל חלק של האגן מגיע לנחל באיחור לפי מרחק הזרימה, לכל אחד מעשרות תרחישי האנסמבל, ומושווה לספי גשם (1, 3, 6 ו-24 שעות) לפי אזור אקלים ורטיבות הקרקע. הרמה המוצגת היא הגבוהה ביותר שלפחות 30% מהתרחישים מגיעים אליה (לרמת "מעקב" מספיקים 15%, בביטחון נמוך).',
     radarTime: 'מכ"ם', install: 'התקן אפליקציה',
     saved: 'שמורים', save: 'שמור', unsave: 'הוסר מהשמורים', isSaved: 'שמור', addPoint: '+ הוסף נקודה',
@@ -50,7 +50,7 @@ const dict = {
     installIos: 'באייפון: לחצו על כפתור השיתוף (ריבוע עם חץ למעלה) ואז "הוסף למסך הבית".',
     newVersion: 'גרסה חדשה {v} זמינה', whatsNew: 'מה חדש בגרסה {v}', updateNow: 'עדכן עכשיו', later: 'אחר כך',
     feedback: 'שליחת משוב', fbPlaceholder: 'מה עובד, מה חסר, מה לא מדויק?', fbContact: 'איך לחזור אליך (לא חובה)',
-    send: 'שלח', fbThanks: 'תודה! המשוב התקבל.', fbError: 'השליחה נכשלה. נסו שוב מאוחר יותר.', h1: 'שעה אחרונה', h2: 'שעתיים', h3: '3 שעות', h24: '24 שעות', observedRadar: 'גשם שנמדד במכ"ם',
+    send: 'שלח', fbThanks: 'תודה! המשוב התקבל.', fbError: 'השליחה נכשלה. נסו שוב מאוחר יותר.', h1: 'שעה אחרונה', h2: 'שעתיים', h3: '3 שעות', h24: '24 שעות', observedRadar: 'גשם שנמדד במכ"ם', officialTitle: 'תחזית השיטפונות של השירות המטאורולוגי', officialNote: 'מקור: השירות המטאורולוגי הישראלי (ims.gov.il). הרמה במפה לא תהיה נמוכה מהתחזית הרשמית.',
   },
   en: {
     title: 'Flood Forecast',
@@ -86,7 +86,7 @@ const dict = {
     disclaimer: 'This is not an official warning system. Forecasts are computed automatically from weather models and can be wrong, especially beyond 24 hours. A flash flood can arrive from rain that fell far away, even under clear skies. Before hiking in streams, check the official Israel Meteorological Service forecasts and warnings, and never enter a flowing stream. Emergency: 100 / 101 / 102.',
     official: 'Official IMS warnings', understood: 'Got it',
     about: 'About & sources', play: 'Play', pause: 'Pause', close: 'Close', search: 'Find a stream',
-    sources: 'Sources (all free): Open-Meteo ensemble forecast (DWD ICON model), RainViewer rain radar, OpenStreetMap stream network. Discharge values are model estimates, not measurements.',
+    sources: 'Sources (all free): Open-Meteo ensemble forecast (DWD ICON model), RainViewer rain radar, the Israel Meteorological Service official flood forecast, OpenStreetMap stream network. Discharge values are model estimates, not measurements.',
     method: 'Method: each stream\'s drainage basin is derived from an elevation model. Rain on every part of the basin reaches the stream after its flow travel time, for each of dozens of ensemble scenarios, and compared with rainfall thresholds (1, 3, 6 and 24 h) set by climate zone and soil wetness. The level shown is the highest one reached by at least 30% of scenarios (15% for the lowest level, with low confidence).',
     radarTime: 'Radar', install: 'Install app',
     saved: 'Saved', save: 'Save', unsave: 'Removed from saved', isSaved: 'Saved', addPoint: '+ Add a point',
@@ -102,7 +102,7 @@ const dict = {
     installIos: 'On iPhone: tap Share (square with an up arrow), then "Add to Home Screen".',
     newVersion: 'New version {v} available', whatsNew: "What's new in {v}", updateNow: 'Update now', later: 'Later',
     feedback: 'Send feedback', fbPlaceholder: 'What works, what is missing, what is wrong?', fbContact: 'How to reach you (optional)',
-    send: 'Send', fbThanks: 'Thanks! Feedback received.', fbError: 'Sending failed. Please try again later.', h1: 'last 1h', h2: '2h', h3: '3h', h24: '24h', observedRadar: 'Radar-measured rain',
+    send: 'Send', fbThanks: 'Thanks! Feedback received.', fbError: 'Sending failed. Please try again later.', h1: 'last 1h', h2: '2h', h3: '3h', h24: '24h', observedRadar: 'Radar-measured rain', officialTitle: 'Israel Meteorological Service flood forecast', officialNote: 'Source: Israel Meteorological Service (ims.gov.il). The map level is never below the official forecast.',
   },
 } as const;
 

@@ -181,3 +181,6 @@ body.has-banner { --top: 92px; }
 .version.ok { color: #2d7a3e; }
 #btn-info { position: relative; }
 #btn-info.has-dot::after { content: ''; position: absolute; top: 4px; inset-inline-end: 4px; width: 10px; height: 10px; border-radius: 50%; background: #e8001c; border: 2px solid #fff; }
+.official-box { background: #fff4e5; border: 1px solid #f0c98a; border-radius: 12px; padding: 8px 10px; margin: 8px 0; }
+.official-box ul { list-style: none; margin: 4px 0; padding: 0; }
+.official-box li { margin: 3px 0; }

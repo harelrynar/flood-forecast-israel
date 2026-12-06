@@ -1,110 +1,228 @@
 [
   {
+    "version": "1.8.0",
+    "date": "2026-12-06",
+    "he": [
+      "תחזית השיטפונות הרשמית של השירות המטאורולוגי משולבת בכל נחל: בכרטיס הנחל מופיעות השעות שלה, והרמה במפה לא תהיה נמוכה ממנה",
+      "אזורי ניקוז מקומי (למשל ים המלח) משויכים לנחלים שמוצאם באזור"
+    ],
+    "en": [
+      "The Israel Meteorological Service official flood forecast is merged per stream: the stream card shows its hours, and the map level is never below it",
+      "Local drainage areas (e.g. Dead Sea) are matched to the streams that drain there"
+    ]
+  },
+  {
     "version": "1.7.0",
     "date": "2026-12-06",
-    "he": ["תחזית הגשם מבוססת עכשיו על שני מודלים: ICON ו-ECMWF (91 תרחישים)", "כיול ספי הגשם: ספים נמוכים יותר באזור הים התיכוני ובחצי-צחיח, והלס של השפלה הדרומית (שקמה, אבטח, לכיש) מחושב כחצי-צחיח"],
-    "en": ["Rain forecast now combines two ensembles: ICON and ECMWF (91 scenarios)", "Recalibrated rain thresholds: lower in Mediterranean and semi-arid areas; the loess of the southern coastal plain (Shikma, Avtah, Lachish) is treated as semi-arid"]
+    "he": [
+      "תחזית הגשם מבוססת עכשיו על שני מודלים: ICON ו-ECMWF (91 תרחישים)",
+      "כיול ספי הגשם: ספים נמוכים יותר באזור הים התיכוני ובחצי-צחיח, והלס של השפלה הדרומית (שקמה, אבטח, לכיש) מחושב כחצי-צחיח"
+    ],
+    "en": [
+      "Rain forecast now combines two ensembles: ICON and ECMWF (91 scenarios)",
+      "Recalibrated rain thresholds: lower in Mediterranean and semi-arid areas; the loess of the southern coastal plain (Shikma, Avtah, Lachish) is treated as semi-arid"
+    ]
   },
   {
     "version": "1.6.1",
     "date": "2026-12-06",
-    "he": ["גשם שכבר ירד ב-24 השעות האחרונות נספר בחישוב: מים שעוד זורמים במורד האגן לא נעלמים מהתחזית"],
-    "en": ["Rain from the past 24 hours now counts: water still on its way down the basin no longer drops out of the forecast"]
+    "he": [
+      "גשם שכבר ירד ב-24 השעות האחרונות נספר בחישוב: מים שעוד זורמים במורד האגן לא נעלמים מהתחזית"
+    ],
+    "en": [
+      "Rain from the past 24 hours now counts: water still on its way down the basin no longer drops out of the forecast"
+    ]
   },
   {
     "version": "1.6.0",
     "date": "2026-12-06",
-    "he": ["חישוב השיטפונות לפי אגן הניקוז: הגשם בכל חלק של האגן נספר, ומגיע לנחל באיחור לפי מרחק הזרימה", "אגן הניקוז של הנחל מסומן במפה כשבוחרים נחל, ושטחו מופיע בכרטיס", "ספיקת השיא מחושבת לפי שטח האגן האמיתי"],
-    "en": ["Floods are now computed per drainage basin: rain anywhere in the basin counts, arriving after its flow travel time", "The selected stream's drainage basin is shaded on the map, with its area in the card", "Peak discharge uses the real basin area"]
+    "he": [
+      "חישוב השיטפונות לפי אגן הניקוז: הגשם בכל חלק של האגן נספר, ומגיע לנחל באיחור לפי מרחק הזרימה",
+      "אגן הניקוז של הנחל מסומן במפה כשבוחרים נחל, ושטחו מופיע בכרטיס",
+      "ספיקת השיא מחושבת לפי שטח האגן האמיתי"
+    ],
+    "en": [
+      "Floods are now computed per drainage basin: rain anywhere in the basin counts, arriving after its flow travel time",
+      "The selected stream's drainage basin is shaded on the map, with its area in the card",
+      "Peak discharge uses the real basin area"
+    ]
   },
   {
     "version": "1.5.3",
     "date": "2026-12-06",
-    "he": ["נוספו נחלים קצרים (מ-3 ק\"מ) ונחלים שמופו בקטעים, למשל נחל תלכיד: 705 נחלים במקום 622"],
-    "en": ["Added short streams (from 3 km) and streams mapped in pieces, e.g. Nahal Talkid: 705 streams, up from 622"]
+    "he": [
+      "נוספו נחלים קצרים (מ-3 ק\"מ) ונחלים שמופו בקטעים, למשל נחל תלכיד: 705 נחלים במקום 622"
+    ],
+    "en": [
+      "Added short streams (from 3 km) and streams mapped in pieces, e.g. Nahal Talkid: 705 streams, up from 622"
+    ]
   },
   {
     "version": "1.5.2",
     "date": "2026-12-06",
-    "he": ["הוסתרה התווית \"השטחים הפלסטיניים\" במפה"],
-    "en": ["Removed the 'Palestinian Territories' map label"]
+    "he": [
+      "הוסתרה התווית \"השטחים הפלסטיניים\" במפה"
+    ],
+    "en": [
+      "Removed the 'Palestinian Territories' map label"
+    ]
   },
   {
     "version": "1.5.1",
     "date": "2026-12-05",
-    "he": ["מפת בסיס חדשה ונקייה: שמות בעברית, מספרי כבישים בשלטים ותבליט עדין"],
-    "en": ["New clean basemap: local names, road number shields and soft relief"]
+    "he": [
+      "מפת בסיס חדשה ונקייה: שמות בעברית, מספרי כבישים בשלטים ותבליט עדין"
+    ],
+    "en": [
+      "New clean basemap: local names, road number shields and soft relief"
+    ]
   },
   {
     "version": "1.5.0",
     "date": "2026-12-05",
-    "he": ["מפת בסיס טופוגרפית בעברית (מפת שבילי ישראל): תבליט, יישובים, מספרי כבישים ושבילים"],
-    "en": ["Topographic basemap (Israel Hiking Map): relief, settlements, road numbers and trails"]
+    "he": [
+      "מפת בסיס טופוגרפית בעברית (מפת שבילי ישראל): תבליט, יישובים, מספרי כבישים ושבילים"
+    ],
+    "en": [
+      "Topographic basemap (Israel Hiking Map): relief, settlements, road numbers and trails"
+    ]
   },
   {
     "version": "1.4.4",
     "date": "2026-12-05",
-    "he": ["סטטיסטיקת שימוש אנונימית (Umami, בלי עוגיות) כדי לשפר את האפליקציה"],
-    "en": ["Anonymous usage statistics (Umami, no cookies) to improve the app"]
+    "he": [
+      "סטטיסטיקת שימוש אנונימית (Umami, בלי עוגיות) כדי לשפר את האפליקציה"
+    ],
+    "en": [
+      "Anonymous usage statistics (Umami, no cookies) to improve the app"
+    ]
   },
   {
     "version": "1.4.3",
     "date": "2026-12-05",
-    "he": ["מספר הגרסה מופיע במסך המידע (ⓘ). אם יש גרסה חדשה, נקודה אדומה על ⓘ וכפתור עדכון"],
-    "en": ["The app version is shown in the info screen (ⓘ). When a newer version exists, a red dot on ⓘ and an update button"]
+    "he": [
+      "מספר הגרסה מופיע במסך המידע (ⓘ). אם יש גרסה חדשה, נקודה אדומה על ⓘ וכפתור עדכון"
+    ],
+    "en": [
+      "The app version is shown in the info screen (ⓘ). When a newer version exists, a red dot on ⓘ and an update button"
+    ]
   },
   {
     "version": "1.4.2",
     "date": "2026-12-05",
-    "he": ["\"מעקב\" (תתכן זרימה) מוצג כבר מ-15% סיכוי, בביטחון נמוך, כדי לא לפספס זרימות בנחלי המדבר"],
-    "en": ["'Watch' (possible flow) now shows from a 15% chance, with low confidence, so desert flows are not missed"]
+    "he": [
+      "\"מעקב\" (תתכן זרימה) מוצג כבר מ-15% סיכוי, בביטחון נמוך, כדי לא לפספס זרימות בנחלי המדבר"
+    ],
+    "en": [
+      "'Watch' (possible flow) now shows from a 15% chance, with low confidence, so desert flows are not missed"
+    ]
   },
   {
     "version": "1.4.1",
     "date": "2026-12-05",
-    "he": ["נחל נצבע באדום כשצפוי בו שיטפון בשעה שבסליידר או ב-3 השעות שאחריה, והצבע זז עם הסליידר"],
-    "en": ["A stream turns red when a flood is expected at the slider time or within 3 hours after it, and the colors move with the slider"]
+    "he": [
+      "נחל נצבע באדום כשצפוי בו שיטפון בשעה שבסליידר או ב-3 השעות שאחריה, והצבע זז עם הסליידר"
+    ],
+    "en": [
+      "A stream turns red when a flood is expected at the slider time or within 3 hours after it, and the colors move with the slider"
+    ]
   },
   {
     "version": "1.4.0",
     "date": "2026-12-05",
-    "he": ["נחל שצפוי בו שיטפון נצבע מראש: אדום אם השיטפון צפוי ב-6 השעות הקרובות, כתום אם בעוד 6 עד 12 שעות", "שיטפונות שדווחו בחדשות מסומנים במפה, בכרטיס הנחל וברשימה", "בדיקה יומית (נובמבר עד מאי) של דיווחי שיטפונות מול התחזית, ותוצאות בדיקת האמינות במסך המידע"],
-    "en": ["Streams with a flood coming are painted ahead of time: red within 6 hours, orange in 6 to 12 hours", "Floods reported in the news are marked on the map, in the stream card and in the list", "Daily check (November to May) of flood reports against the forecast, with the results in the info screen"]
+    "he": [
+      "נחל שצפוי בו שיטפון נצבע מראש: אדום אם השיטפון צפוי ב-6 השעות הקרובות, כתום אם בעוד 6 עד 12 שעות",
+      "שיטפונות שדווחו בחדשות מסומנים במפה, בכרטיס הנחל וברשימה",
+      "בדיקה יומית (נובמבר עד מאי) של דיווחי שיטפונות מול התחזית, ותוצאות בדיקת האמינות במסך המידע"
+    ],
+    "en": [
+      "Streams with a flood coming are painted ahead of time: red within 6 hours, orange in 6 to 12 hours",
+      "Floods reported in the news are marked on the map, in the stream card and in the list",
+      "Daily check (November to May) of flood reports against the forecast, with the results in the info screen"
+    ]
   },
   {
     "version": "1.3.2",
     "date": "2026-12-05",
-    "he": ["שיטפון שצפוי ב-12 השעות הקרובות מסומן בביטחון גבוה ומופיע ראשון ברשימה", "כל שמות הנחלים בעברית", "רשימת הנחלים מתעדכנת באפליקציה מיד כשנוספים נחלים"],
-    "en": ["Floods expected within 12 hours are shown with high confidence and listed first", "All stream names are now in Hebrew in the Hebrew view", "The app picks up newly added streams right away"]
+    "he": [
+      "שיטפון שצפוי ב-12 השעות הקרובות מסומן בביטחון גבוה ומופיע ראשון ברשימה",
+      "כל שמות הנחלים בעברית",
+      "רשימת הנחלים מתעדכנת באפליקציה מיד כשנוספים נחלים"
+    ],
+    "en": [
+      "Floods expected within 12 hours are shown with high confidence and listed first",
+      "All stream names are now in Hebrew in the Hebrew view",
+      "The app picks up newly added streams right away"
+    ]
   },
   {
     "version": "1.3.1",
     "date": "2026-12-05",
-    "he": ["נוספו כל הנחלים ביהודה ושומרון, במדבר יהודה עד ים המלח ובכל הגולן עד צפונו (627 נחלים במקום 570)"],
-    "en": ["Added all streams in Judea & Samaria, the Judean Desert down to the Dead Sea and the whole Golan (627 streams, up from 570)"]
+    "he": [
+      "נוספו כל הנחלים ביהודה ושומרון, במדבר יהודה עד ים המלח ובכל הגולן עד צפונו (627 נחלים במקום 570)"
+    ],
+    "en": [
+      "Added all streams in Judea & Samaria, the Judean Desert down to the Dead Sea and the whole Golan (627 streams, up from 570)"
+    ]
   },
   {
     "version": "1.3.0",
     "date": "2026-12-05",
-    "he": ["הסליידר מזיז גם את הגשם: מכ\"ם עכשיו ותחזית גשם לשעות הבאות", "נחלים בסיכון בינוני וגבוה מקבלים תגית עם השם בשעה שנבחרה", "כפתור רענון נתונים ותצוגה של מתי עודכנו", "שיטפון צפוי ב-6 השעות הקרובות מהבהב במפה ומופיע ראשון ברשימה"],
-    "en": ["The time slider now moves the rain too: radar now, forecast rain later", "Streams at moderate/high risk get a name tag at the selected hour", "Refresh button and clear 'last updated' time", "Floods expected within 6 hours pulse on the map and top the list"]
+    "he": [
+      "הסליידר מזיז גם את הגשם: מכ\"ם עכשיו ותחזית גשם לשעות הבאות",
+      "נחלים בסיכון בינוני וגבוה מקבלים תגית עם השם בשעה שנבחרה",
+      "כפתור רענון נתונים ותצוגה של מתי עודכנו",
+      "שיטפון צפוי ב-6 השעות הקרובות מהבהב במפה ומופיע ראשון ברשימה"
+    ],
+    "en": [
+      "The time slider now moves the rain too: radar now, forecast rain later",
+      "Streams at moderate/high risk get a name tag at the selected hour",
+      "Refresh button and clear 'last updated' time",
+      "Floods expected within 6 hours pulse on the map and top the list"
+    ]
   },
   {
     "version": "1.2.0",
     "date": "2026-12-04",
-    "he": ["המפה לא מסתובבת: רק זום והזזה", "כפתור הסגירה נשאר גלוי גם בגלילה", "מעבר בין מפה לתצ\"א בכפתור בפינה הימנית התחתונה"],
-    "en": ["Map no longer rotates: zoom and pan only", "Close button stays visible while scrolling", "Map/satellite switch moved to the bottom-right corner"]
+    "he": [
+      "המפה לא מסתובבת: רק זום והזזה",
+      "כפתור הסגירה נשאר גלוי גם בגלילה",
+      "מעבר בין מפה לתצ\"א בכפתור בפינה הימנית התחתונה"
+    ],
+    "en": [
+      "Map no longer rotates: zoom and pan only",
+      "Close button stays visible while scrolling",
+      "Map/satellite switch moved to the bottom-right corner"
+    ]
   },
   {
     "version": "1.1.0",
     "date": "2026-12-04",
-    "he": ["מעבר בין מפה לתצלום אוויר", "רשימת נחלים בסיכון שנפתחת ונסגרת בנגיעה", "נקודות שמורות לנחלים ולכל מקום על המפה", "חיפוש נחל גדול ומהיר יותר", "כרטיס נחל בחצי מסך בטלפון", "שליחת משוב מתוך האפליקציה"],
-    "en": ["Switch between map and satellite view", "Tap-to-open list of streams at risk", "Saved places for streams and any map point", "Bigger, faster stream search", "Half-screen stream card on phones", "Send feedback from the app"]
+    "he": [
+      "מעבר בין מפה לתצלום אוויר",
+      "רשימת נחלים בסיכון שנפתחת ונסגרת בנגיעה",
+      "נקודות שמורות לנחלים ולכל מקום על המפה",
+      "חיפוש נחל גדול ומהיר יותר",
+      "כרטיס נחל בחצי מסך בטלפון",
+      "שליחת משוב מתוך האפליקציה"
+    ],
+    "en": [
+      "Switch between map and satellite view",
+      "Tap-to-open list of streams at risk",
+      "Saved places for streams and any map point",
+      "Bigger, faster stream search",
+      "Half-screen stream card on phones",
+      "Send feedback from the app"
+    ]
   },
   {
     "version": "1.0.0",
     "date": "2026-12-04",
-    "he": ["גרסה ראשונה"],
-    "en": ["First release"]
+    "he": [
+      "גרסה ראשונה"
+    ],
+    "en": [
+      "First release"
+    ]
   }
 ]

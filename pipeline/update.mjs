@@ -8,12 +8,13 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { cellCenter, haversineKm } from './lib/geo.mjs';
 import {
   evaluateEnsemble, catchmentSeries, applyObservation, flowWindow, peakDischarge, lagHours,
-  basinZone, zoneScale, routedBasinSeries, climateZone,
+  basinZone, zoneScale, routedBasinSeries, climateZone, CONF,
 } from './lib/risk.mjs';
 import { fetchImsObservations } from './lib/ims.mjs';
 import { fetchRadarRain } from './lib/radar.mjs';
 import { existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { IMS_FORECAST_URL, IMS_BASINS_URL, parseImpacts, officialLevels } from './lib/ims-forecast.mjs';
 
 // Version of the published stream network, so apps refetch it as soon as it changes.
 let streamsVer = '';
@@ -301,6 +302,23 @@ async function main() {
     } catch (e) { console.warn('IMS failed:', String(e)); }
   }
 
+  // Official IMS flood forecast (6-hour windows per sub-basin). Non-fatal.
+  let official = new Map();
+  let officialMeta = null;
+  try {
+    const [fc, ib] = await Promise.all([getJson(IMS_FORECAST_URL, 2), getJson(IMS_BASINS_URL, 2)]);
+    const impacts = parseImpacts(fc);
+    const list = streams.features.map((f) => {
+      const g = f.geometry;
+      const lines = g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : [];
+      return { sid: f.properties.sid, he: f.properties.he || '', outlet: basins[f.properties.sid]?.outlet ?? null, pts: lines.flat() };
+    });
+    official = officialLevels(impacts, list, ib, start.getTime(), HOURS);
+    officialMeta = { issued: fc?.data?.lastUpdate ?? fc?.data?.issueDate ?? null, impacts: impacts.length, streams: official.size };
+    sources.push('ims-flood-forecast');
+    console.log(`IMS official forecast: ${impacts.length} impacts -> ${official.size} streams`);
+  } catch (e) { console.warn('IMS flood forecast failed:', String(e)); }
+
   const result = {};
   const alerts = [];
   for (const f of streams.features) {
@@ -348,6 +366,13 @@ async function main() {
     const obs = (stations.length && observedForStream(stations, cells)) || (radar && radarForStream(radar, cells, basin));
     if (obs) applyObservation(r, obs, zone, antecedent);
     // With a basin, levels are already timed at the outlet: the window only adds the recession.
+    // Official forecast: never show less than the IMS level; where it raises ours, medium confidence.
+    const of = official.get(sid);
+    if (of) {
+      for (let h = 0; h < r.level.length; h++) {
+        if (of.lv[h] > r.level[h]) { r.level[h] = of.lv[h]; r.conf[h] = Math.max(r.conf[h], CONF.MEDIUM); }
+      }
+    }
     const win = basin ? flowWindow(r.level, km, 1, 2 + 0.3 * lagMax) : flowWindow(r.level, km);
     const peakI = Math.max(...r.p90);
     const maxLv = Math.max(...r.level);
@@ -363,6 +388,7 @@ async function main() {
       q: maxLv > 0 ? peakDischarge(peakI, km, zone, antecedent, area) : 0,
       obs: r.observed || null,
       ...(basin ? { area: Math.round(area), bz: zone } : {}),
+      ...(of ? { of: of.lv.join(''), oft: of.text, ofn: of.name } : {}),
     };
     const lv24 = Math.max(...r.level.slice(0, 24));
     if (lv24 >= 2) {
@@ -386,7 +412,7 @@ async function main() {
     streamsVer,
     rain,
     generated, start: start.toISOString(), hours: HOURS, models: MODELS, sources, outlook, streams: result,
-    radarTime: radar?.time ?? null, ensembleTime,
+    radarTime: radar?.time ?? null, ensembleTime, official: officialMeta,
   }));
   await writeFile(`${OUT}/alerts.json`, JSON.stringify({ generated, alerts }));
   console.log(`streams evaluated: ${Object.keys(result).length}, alerts(24h, >=moderate): ${alerts.length}`);

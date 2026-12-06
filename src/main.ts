@@ -7,7 +7,7 @@ import { t, getLang, setLang, applyDir, fmtTime, streamName, type Key } from './
 import { getSaved, isSavedStream, toggleStream, addPoint, removePoint, distanceKm, norm, type SavedPoint } from './saved';
 import { rainChart } from './chart';
 import { pushConfigured, pushSupported, getPrefs, enablePush, updatePrefs, currentSubscription } from './push';
-import type { Forecast, StreamProps } from './types';
+import type { Forecast, StreamForecast, StreamProps } from './types';
 import { initAnalytics, track } from './analytics';
 
 const BASE = import.meta.env.BASE_URL;
@@ -360,6 +360,23 @@ function reportedHtml() {
       <span class="small">${fmtTime(new Date(x.time))}</span></button></li>`).join('')}</ul>`;
 }
 
+/** IMS official forecast windows for a stream: contiguous hours at the same level. */
+function officialHtml(s: StreamForecast, from: number, at: (h: number) => string) {
+  if (!s.of) return '';
+  const segs: { lv: number; a: number; b: number }[] = [];
+  for (let h = from; h < s.of.length; h++) {
+    const l = +s.of[h];
+    if (!l) continue;
+    const last = segs[segs.length - 1];
+    if (last && last.lv === l && last.b === h) last.b = h + 1; else segs.push({ lv: l, a: h, b: h + 1 });
+  }
+  if (!segs.length) return '';
+  return `<div class="official-box"><div class="group-h">🏛️ ${t('officialTitle')}</div>
+    ${s.oft ? `<div>${escapeHtml(s.oft)}${s.ofn ? ` <span class="small">(${escapeHtml(s.ofn)})</span>` : ''}</div>` : ''}
+    <ul>${segs.map((g) => `<li><span class="badge l${g.lv}">${t(`level${g.lv}` as Key)}</span> <bdi>${at(g.a)} – ${at(g.b)}</bdi></li>`).join('')}</ul>
+    <div class="small">${t('officialNote')}</div></div>`;
+}
+
 function renderCard() {
   const f = streams.features.find((x) => x.properties.sid === selected);
   const s = selected ? fc.streams[selected] : undefined;
@@ -399,6 +416,7 @@ function renderCard() {
       <span class="conf-pill c${cf}" title="${t(`conf${cf}d` as Key)}">${t(`conf${cf}` as Key)}</span></div>
     <div class="small">${t(`conf${cf}d` as Key)}</div>
     ${reportsHtml(p.sid)}
+    ${officialHtml(s, from, at)}
     <div class="stats">${stats}</div>
     <div class="chart-title">${t('rainChart')}</div>
     <div class="chart">${rainChart(s.md.slice(from), s.p9.slice(from), s.lv.slice(from), s.cf.slice(from), hour - from, startMs + from * 3600e3, getLang() === 'he')}</div>
