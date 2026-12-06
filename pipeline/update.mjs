@@ -8,6 +8,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { cellCenter, haversineKm } from './lib/geo.mjs';
 import {
   evaluateEnsemble, catchmentSeries, applyObservation, flowWindow, peakDischarge, lagHours,
+  basinZone, zoneScale, routedBasinSeries, climateZone,
 } from './lib/risk.mjs';
 import { fetchImsObservations } from './lib/ims.mjs';
 import { fetchRadarRain } from './lib/radar.mjs';
@@ -170,12 +171,20 @@ function observedForStream(stations, cells) {
 
 /** Radar rain over a stream's cells: blend of mean and max (mm). h3 uses
  *  the 2h total, a lower bound, since only 2h of frames are available. */
-function radarForStream(radar, cells) {
-  const vals = cells.map((c) => radar.cells.get(c)).filter(Boolean);
+function radarForStream(radar, cells, basin = null) {
+  // Area weights when the basin is known (cells with no radar echo count as dry).
+  const weights = basin ? new Map(basin.cells.map(([id, a]) => [id, a])) : null;
+  const vals = cells.map((c) => {
+    const v = radar.cells.get(c);
+    return v ? { ...v, w: weights?.get(c) ?? 1 } : weights ? { h1: 0, h2: 0, w: weights.get(c) ?? 0 } : null;
+  }).filter(Boolean);
   if (!vals.length) return null;
+  const W = vals.reduce((s, v) => s + v.w, 0) || 1;
+  const big = Math.min(0.1 * W, Math.max(...vals.map((v) => v.w)) * 0.5);
   const blend = (k) => {
-    const v = vals.map((x) => x[k]);
-    return Math.round((0.5 * v.reduce((a, b) => a + b, 0) / v.length + 0.5 * Math.max(...v)) * 10) / 10;
+    const mean = vals.reduce((s, v) => s + v.w * v[k], 0) / W;
+    const max = Math.max(0, ...vals.filter((v) => v.w >= big).map((v) => v[k]));
+    return Math.round((0.6 * mean + 0.4 * max) * 10) / 10;
   };
   const h1 = blend('h1'), h2 = blend('h2');
   return { source: 'radar', time: radar.time, h1, h2, h3: h2 };
@@ -231,8 +240,19 @@ async function main() {
   await writeFile(`${OUT}/streams.geojson`, pubJson);
   await publishReports();
 
+  // Drainage basins (pipeline/build-basins.mjs): rain anywhere in a stream's basin counts,
+  // delayed by its travel time to the outlet. Streams without one fall back to the
+  // cells along the channel.
+  const basins = existsSync('data/basins.json') ? JSON.parse(await readFile('data/basins.json', 'utf8')) : {};
+  await mkdir(`${OUT}/basins`, { recursive: true });
+  for (const [sid, b] of Object.entries(basins)) {
+    await writeFile(`${OUT}/basins/${sid}.json`, JSON.stringify({ area: b.area, outlet: b.outlet, rects: b.rects }));
+  }
+  console.log(`basins: ${Object.keys(basins).length}`);
+  const cellsOf = (f) => basins[f.properties.sid]?.cells.map((c) => c[0]) ?? f.properties.cells;
+
   const start = nowHourUtc();
-  const cellIds = [...new Set(streams.features.flatMap((f) => f.properties.cells))];
+  const cellIds = [...new Set(streams.features.flatMap(cellsOf))];
   const coarseIds = [...new Set(cellIds.map(coarse))];
   let ens, outlook, ensembleTime;
   try {
@@ -264,18 +284,51 @@ async function main() {
   const result = {};
   const alerts = [];
   for (const f of streams.features) {
-    const { sid, cells, zone, km, he, en } = f.properties;
-    const cellData = [...new Set(cells.map(coarse))].map((c) => ens.get(c)).filter((d) => d && d.members.length);
-    if (!cellData.length) continue;
-    const nMembers = Math.min(...cellData.map((d) => d.members.length));
-    const members = [];
-    for (let m = 0; m < nMembers; m++) members.push(catchmentSeries(cellData.map((d) => d.members[m])));
-    const antecedent = cellData.reduce((s, d) => s + d.antecedent, 0) / cellData.length;
-    const r = evaluateEnsemble(members, zone, antecedent);
-    // Real-time rain: gauges (only with an IMS token) or radar estimate.
-    const obs = (stations.length && observedForStream(stations, cells)) || (radar && radarForStream(radar, cells));
+    const { sid, km, he, en } = f.properties;
+    const basin = basins[sid];
+    const cells = cellsOf(f);
+    let r, zone, antecedent, lagMax, area = null;
+    if (basin) {
+      // Group the basin's 0.1° parts by ensemble cell (0.2°).
+      const byCoarse = new Map();
+      for (const [id, a, lag] of basin.cells) {
+        const [lat, lon] = cellCenter(id);
+        const z = climateZone(lat, lon);
+        const k = `${coarse(id)}|${z}`;
+        const g = byCoarse.get(k) || { id: coarse(id), zone: z, area: 0, lagArea: 0 };
+        g.area += a; g.lagArea += a * lag;
+        byCoarse.set(k, g);
+      }
+      const groups = [...byCoarse.values()].filter((g) => ens.get(g.id)?.members.length);
+      if (!groups.length) continue;
+      area = basin.area;
+      zone = basinZone(groups);
+      const tot = groups.reduce((s, g) => s + g.area, 0);
+      antecedent = groups.reduce((s, g) => s + g.area * ens.get(g.id).antecedent, 0) / tot;
+      lagMax = Math.max(...groups.map((g) => g.lagArea / g.area));
+      const nMembers = Math.min(...groups.map((g) => ens.get(g.id).members.length));
+      const members = [];
+      for (let m = 0; m < nMembers; m++) {
+        members.push(routedBasinSeries(groups.map((g) => ({
+          series: ens.get(g.id).members[m], w: g.area / tot, lag: Math.round(g.lagArea / g.area), scale: zoneScale(zone, g.zone),
+        })), HOURS));
+      }
+      r = evaluateEnsemble(members, zone, antecedent);
+    } else {
+      zone = f.properties.zone;
+      const cellData = [...new Set(cells.map(coarse))].map((c) => ens.get(c)).filter((d) => d && d.members.length);
+      if (!cellData.length) continue;
+      const nMembers = Math.min(...cellData.map((d) => d.members.length));
+      const members = [];
+      for (let m = 0; m < nMembers; m++) members.push(catchmentSeries(cellData.map((d) => d.members[m])));
+      antecedent = cellData.reduce((s, d) => s + d.antecedent, 0) / cellData.length;
+      r = evaluateEnsemble(members, zone, antecedent);
+    }
+    // Real-time rain: gauges (only with an IMS token) or radar estimate over the basin.
+    const obs = (stations.length && observedForStream(stations, cells)) || (radar && radarForStream(radar, cells, basin));
     if (obs) applyObservation(r, obs, zone, antecedent);
-    const win = flowWindow(r.level, km);
+    // With a basin, levels are already timed at the outlet: the window only adds the recession.
+    const win = basin ? flowWindow(r.level, km, 1, 2 + 0.3 * lagMax) : flowWindow(r.level, km);
     const peakI = Math.max(...r.p90);
     const maxLv = Math.max(...r.level);
     result[sid] = {
@@ -286,9 +339,10 @@ async function main() {
       p9: r.p90,
       ant: Math.round(antecedent),
       win,
-      lag: lagHours(km),
-      q: maxLv > 0 ? peakDischarge(peakI, km, zone, antecedent) : 0,
+      lag: basin ? Math.round(lagMax * 10) / 10 : lagHours(km),
+      q: maxLv > 0 ? peakDischarge(peakI, km, zone, antecedent, area) : 0,
       obs: r.observed || null,
+      ...(basin ? { area: Math.round(area), bz: zone } : {}),
     };
     const lv24 = Math.max(...r.level.slice(0, 24));
     if (lv24 >= 2) {

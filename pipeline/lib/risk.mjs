@@ -171,6 +171,40 @@ export function applyObservation(result, observed, zone, antecedentMm = 0) {
   return result;
 }
 
+/** Climate zone covering most of a basin. parts: [{zone, area}] */
+export function basinZone(parts) {
+  const by = {};
+  for (const p of parts) by[p.zone] = (by[p.zone] || 0) + p.area;
+  return Object.entries(by).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'arid';
+}
+
+/** Rain on a part of the basin in another climate zone counts in proportion to how
+ *  easily that zone floods (desert rain counts more than the same rain on Mediterranean soil). */
+export const zoneScale = (evalZone, partZone) => THRESHOLDS[evalZone][3] / THRESHOLDS[partZone][3];
+
+/**
+ * Rain reaching a basin's outlet, per hour: the rain on every part of the basin, delayed
+ * by that part's travel time to the outlet and scaled by its climate zone.
+ * Blend of the basin average (volume) and the strongest storm cell (flash floods start
+ * from local cells). parts: [{series, w (area share), lag (h), scale}]
+ */
+export function routedBasinSeries(parts, n) {
+  const maxW = Math.max(...parts.map((p) => p.w));
+  const stormMinW = Math.min(0.1, maxW * 0.5);
+  const out = new Array(n).fill(0);
+  for (let i = 0; i < n; i++) {
+    let mean = 0, storm = 0;
+    for (const p of parts) {
+      const j = i - p.lag;
+      const v = j >= 0 ? (p.series[j] || 0) * p.scale : 0;
+      mean += p.w * v;
+      if (p.w >= stormMinW && v > storm) storm = v;
+    }
+    out[i] = 0.6 * mean + 0.4 * storm;
+  }
+  return out;
+}
+
 /** Travel time from upper basin to outlet, hours (~15 km/h flood wave). */
 export function lagHours(lengthKm) {
   return Math.min(12, Math.max(0.5, lengthKm / 15));
@@ -183,9 +217,10 @@ export function areaFromLength(lengthKm) {
 
 const RUNOFF_C = { arid: 0.35, semiarid: 0.25, mediterranean: 0.15 };
 
-/** Rational-method peak discharge estimate, m3/s. Very rough. */
-export function peakDischarge(maxIntensityMmH, lengthKm, zone, antecedentMm = 0) {
-  const area = areaFromLength(lengthKm);
+/** Rational-method peak discharge estimate, m3/s. Very rough. Uses the real basin
+ *  area when known, else one estimated from the stream length. */
+export function peakDischarge(maxIntensityMmH, lengthKm, zone, antecedentMm = 0, areaKm2 = null) {
+  const area = areaKm2 ?? areaFromLength(lengthKm);
   // Areal reduction: large basins rarely get the peak intensity everywhere.
   const arf = Math.max(0.3, 1 - 0.06 * Math.log(Math.max(1, area)));
   const c = Math.min(0.7, RUNOFF_C[zone] * (antecedentMm >= WET_ANTECEDENT_MM ? 1.4 : 1));
@@ -193,12 +228,12 @@ export function peakDischarge(maxIntensityMmH, lengthKm, zone, antecedentMm = 0)
 }
 
 /** Window (hour offsets) when water is expected to flow at the outlet. */
-export function flowWindow(level, lengthKm, minLevel = 1) {
+export function flowWindow(level, lengthKm, minLevel = 1, lagH = null) {
   const first = level.findIndex((l) => l >= minLevel);
   if (first < 0) return null;
   let last = first;
   for (let i = first; i < level.length; i++) if (level[i] >= minLevel) last = i;
-  const lag = lagHours(lengthKm);
+  const lag = lagH ?? lagHours(lengthKm);
   return { start: first, end: Math.round(last + lag + 2), lag: round1(lag) };
 }
 
