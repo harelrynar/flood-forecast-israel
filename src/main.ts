@@ -857,9 +857,12 @@ let booted = false;
 /** Hebrew/English labels and hillshade on top of the vector basemap. */
 function localizeBasemap() {
   if (!map.getLayer('label_city') || map.getSource('dem')) return;
-  const name = getLang() === 'he'
+  const local = getLang() === 'he'
     ? ['coalesce', ['get', 'name:he'], ['get', 'name']]
     : ['coalesce', ['get', 'name:en'], ['get', 'name:latin'], ['get', 'name']];
+  // Hidden labels (by English name), as asked by the app owner.
+  const HIDE = ['Palestinian Territories', 'Palestinian Territory', 'State of Palestine', 'Palestine'];
+  const name = ['case', ['in', ['coalesce', ['get', 'name:en'], ''], ['literal', HIDE]], '', local];
   for (const l of map.getStyle().layers) {
     if (l.type !== 'symbol' || l.source !== 'openmaptiles') continue;
     const tf = JSON.stringify(map.getLayoutProperty(l.id, 'text-field') ?? '');
