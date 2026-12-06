@@ -2,7 +2,7 @@ export interface OutlookDay { date: string; mm: number; pop: number; code: numbe
 export interface OutlookRegion { id: string; he: string; en: string; days: OutlookDay[] }
 export interface StreamForecast {
   lv: string; cf: string; pr: number[]; md: number[]; p9: number[];
-  ant: number; win: { start: number; end: number; lag: number } | null; lag: number; q: number;
+  ant: number; win: { start: number; end: number; lag: number } | null; lag: number; q: number; area?: number; bz?: string;
   obs: { source?: 'radar'; time?: string; h1?: number; h2?: number; h3?: number; h6?: number; h24?: number; stations?: string[]; ratio: number } | null;
 }
 export interface Forecast {

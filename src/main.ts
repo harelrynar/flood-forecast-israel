@@ -153,6 +153,11 @@ function addLayers() {
   const wlv = ['max', ['get', 'lv'], ['*', ['get', 'soon'], 2.5]];
   const width = ['interpolate', ['linear'], ['zoom'], 6, ['+', 1.2, ['*', wlv, 1.2]], 11, ['+', 2.4, ['*', wlv, 2]]] as any;
   const opacity = ['match', ['get', 'cf'], 3, 1, 2, 0.85, 0.6] as any;
+  map.addSource('basin', { type: 'geojson', data: EMPTY });
+  map.addLayer({ id: 'basin', type: 'fill', source: 'basin', filter: ['==', ['geometry-type'], 'MultiPolygon'],
+    paint: { 'fill-color': '#1b75bb', 'fill-opacity': 0.16, 'fill-antialias': false } });
+  map.addLayer({ id: 'basin-outlet', type: 'circle', source: 'basin', filter: ['==', ['get', 'outlet'], 1],
+    paint: { 'circle-radius': 5, 'circle-color': '#fff', 'circle-stroke-color': '#1b75bb', 'circle-stroke-width': 2.5 } });
   map.addLayer({ id: 'streams-sel', type: 'line', source: 'streams', filter: ['==', ['get', 'sel'], 1],
     paint: { 'line-color': '#1b75bb', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 7, 11, 12], 'line-opacity': 0.35 }, layout: { 'line-cap': 'round', 'line-join': 'round' } });
   map.addLayer({ id: 'streams-casing', type: 'line', source: 'streams', filter: ['==', ['get', 'lv'], 3],
@@ -382,6 +387,7 @@ function renderCard() {
     const label = s.obs.source === 'radar' ? `${t('observedRadar')} (${fmtTime(new Date(s.obs.time!), false)})` : t('observed');
     stats += stat(label, keys.map((k) => `<bdi>${t(k)}: ${s.obs![k] ?? '–'}</bdi>`).join(' · ') + ` ${t('mm')}`, true);
   }
+  if (s.area) stats += stat(t('basinArea'), `${s.area.toLocaleString()} ${t('km2')}`);
   stats += stat(t('antecedent'), `${s.ant} ${t('mm')}`);
   stats += stat(t('length'), `${p.km} ${t('km')}`);
 
@@ -424,6 +430,7 @@ function select(sid: string | null, fly = false) {
   history.replaceState(null, '', url);
   (map.getSource('streams') as GeoJSONSource | undefined)?.setData(styledData());
   renderCard();
+  showBasin(sid);
   if (sid && fly) {
     const f = streams.features.find((x) => x.properties.sid === sid);
     if (f) {
@@ -432,6 +439,23 @@ function select(sid: string | null, fly = false) {
       map.fitBounds(b, { padding: mapPadding(), maxZoom: 12 });
     }
   }
+}
+
+/** Drainage basin of the selected stream, drawn under the streams. */
+const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
+async function showBasin(sid: string | null) {
+  const src = () => map.getSource('basin') as GeoJSONSource | undefined;
+  src()?.setData(EMPTY);
+  if (!sid || !fc.streams[sid]?.area) return;
+  try {
+    const b: { outlet: [number, number]; rects: number[][] } = await fetch(`${BASE}data/basins/${sid}.json?v=${streamsVer}`).then((r) => r.json());
+    if (selected !== sid) return;
+    const polys = b.rects.map(([x0, y0, x1, y1]) => [[[x0 / 100, y0 / 100], [x1 / 100, y0 / 100], [x1 / 100, y1 / 100], [x0 / 100, y1 / 100], [x0 / 100, y0 / 100]]]);
+    src()?.setData({ type: 'FeatureCollection', features: [
+      { type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: polys } },
+      { type: 'Feature', properties: { outlet: 1 }, geometry: { type: 'Point', coordinates: b.outlet } },
+    ] });
+  } catch { /* basin is optional */ }
 }
 
 function mapPadding() {

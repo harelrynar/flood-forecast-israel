@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.6.0",
+    "date": "2026-12-06",
+    "he": ["חישוב השיטפונות לפי אגן הניקוז: הגשם בכל חלק של האגן נספר, ומגיע לנחל באיחור לפי מרחק הזרימה", "אגן הניקוז של הנחל מסומן במפה כשבוחרים נחל, ושטחו מופיע בכרטיס", "ספיקת השיא מחושבת לפי שטח האגן האמיתי"],
+    "en": ["Floods are now computed per drainage basin: rain anywhere in the basin counts, arriving after its flow travel time", "The selected stream's drainage basin is shaded on the map, with its area in the card", "Peak discharge uses the real basin area"]
+  },
+  {
     "version": "1.5.3",
     "date": "2026-12-06",
     "he": ["נוספו נחלים קצרים (מ-3 ק\"מ) ונחלים שמופו בקטעים, למשל נחל תלכיד: 705 נחלים במקום 622"],
