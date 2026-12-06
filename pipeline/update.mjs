@@ -19,6 +19,9 @@ import { createHash } from 'node:crypto';
 let streamsVer = '';
 
 const HOURS = 72;
+// Hours of past rain kept in front of each series: water that fell upstream a few hours
+// ago is still on its way, and rolling rain totals need the recent past.
+const PRE = 24;
 const MODELS = process.env.ENSEMBLE_MODELS || 'icon_seamless';
 const KEY = process.env.OPEN_METEO_API_KEY;
 const ENS_URL = KEY ? 'https://customer-ensemble-api.open-meteo.com/v1/ensemble' : 'https://ensemble-api.open-meteo.com/v1/ensemble';
@@ -123,15 +126,17 @@ function sliceEnsemble(raw, start) {
   for (const [id, { time, series }] of Object.entries(raw.cells)) {
     const i0 = time.indexOf(startKey);
     if (i0 < 0) continue;
-    const members = [], past = [];
+    const members = [], withPast = [], past = [];
     for (const vals of Object.values(series)) {
       const fut = vals.slice(i0, i0 + HOURS).map((v) => v ?? 0);
       if (fut.length < HOURS || vals.slice(i0, i0 + 24).every((v) => v == null)) continue;
       members.push(fut);
+      const before = vals.slice(Math.max(0, i0 - PRE), i0).map((v) => v ?? 0);
+      withPast.push([...new Array(PRE - before.length).fill(0), ...before, ...fut]);
       past.push(vals.slice(Math.max(0, i0 - 72), i0).reduce((s, v) => s + (v ?? 0), 0));
     }
     const antecedent = past.length ? past.reduce((a, b) => a + b, 0) / past.length : 0;
-    out.set(id, { members, antecedent });
+    out.set(id, { members, withPast, antecedent });
   }
   return out;
 }
@@ -310,19 +315,19 @@ async function main() {
       const members = [];
       for (let m = 0; m < nMembers; m++) {
         members.push(routedBasinSeries(groups.map((g) => ({
-          series: ens.get(g.id).members[m], w: g.area / tot, lag: Math.round(g.lagArea / g.area), scale: zoneScale(zone, g.zone),
-        })), HOURS));
+          series: ens.get(g.id).withPast[m], w: g.area / tot, lag: Math.round(g.lagArea / g.area), scale: zoneScale(zone, g.zone),
+        })), PRE + HOURS));
       }
-      r = evaluateEnsemble(members, zone, antecedent);
+      r = evaluateEnsemble(members, zone, antecedent, PRE);
     } else {
       zone = f.properties.zone;
       const cellData = [...new Set(cells.map(coarse))].map((c) => ens.get(c)).filter((d) => d && d.members.length);
       if (!cellData.length) continue;
       const nMembers = Math.min(...cellData.map((d) => d.members.length));
       const members = [];
-      for (let m = 0; m < nMembers; m++) members.push(catchmentSeries(cellData.map((d) => d.members[m])));
+      for (let m = 0; m < nMembers; m++) members.push(catchmentSeries(cellData.map((d) => d.withPast[m])));
       antecedent = cellData.reduce((s, d) => s + d.antecedent, 0) / cellData.length;
-      r = evaluateEnsemble(members, zone, antecedent);
+      r = evaluateEnsemble(members, zone, antecedent, PRE);
     }
     // Real-time rain: gauges (only with an IMS token) or radar estimate over the basin.
     const obs = (stations.length && observedForStream(stations, cells)) || (radar && radarForStream(radar, cells, basin));

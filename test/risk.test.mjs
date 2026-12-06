@@ -113,3 +113,12 @@ test('possible flow is shown from 15% of members, with low confidence', () => {
   assert.equal(r.level[5], 1);
   assert.equal(r.conf[5], CONF.LOW);
 });
+
+test('rain from the past hours counts toward the current level', () => {
+  const s = zeros(96); s[22] = 7; s[23] = 7; // 14mm in the 2h before "now" (hour 24)
+  const withPast = evaluateEnsemble([s, s, s], 'arid', 0, 24);
+  assert.equal(withPast.level.length, 72);
+  assert.ok(withPast.level[0] >= 2, 'still flooding now');
+  const futureOnly = evaluateEnsemble([s.slice(24), s.slice(24), s.slice(24)], 'arid');
+  assert.equal(futureOnly.level[0], 0);
+});

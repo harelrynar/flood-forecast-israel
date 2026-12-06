@@ -108,13 +108,15 @@ export function quantile(sorted, q) {
  * @param members  array of member series (mm/h), hour 0 = now
  * @param zone     climate zone
  * @param antecedentMm  rain in the 72h before now
+ * @param pastHours  hours of past rain at the start of each series (not reported,
+ *                   but counted in the rolling totals); hour `pastHours` = now
  * @returns {level[], prob[], conf[], median[], p90[]}
  */
-export function evaluateEnsemble(members, zone, antecedentMm = 0) {
+export function evaluateEnsemble(members, zone, antecedentMm = 0, pastHours = 0) {
   const n = members[0]?.length ?? 0;
   const ratios = members.map((m) => ratioSeries(m, zone, antecedentMm));
   const level = [], prob = [], conf = [], median = [], p90 = [];
-  for (let i = 0; i < n; i++) {
+  for (let i = pastHours; i < n; i++) {
     const r = ratios.map((s) => s[i]);
     let lv = 0, p = 0;
     for (const k of [3, 2, 1]) {
@@ -126,7 +128,7 @@ export function evaluateEnsemble(members, zone, antecedentMm = 0) {
     }
     level.push(lv);
     prob.push(Math.round(p * 100) / 100);
-    conf.push(confidenceFor(i, p, lv));
+    conf.push(confidenceFor(i - pastHours, p, lv));
     const vals = members.map((m) => m[i] || 0).sort((a, b) => a - b);
     median.push(round1(quantile(vals, 0.5)));
     p90.push(round1(quantile(vals, 0.9)));
