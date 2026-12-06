@@ -56,7 +56,8 @@ async function getJson(url, tries = 4) {
     if (i >= tries - 1 || (res.status < 500 && res.status !== 429)) {
       throw new Error(`${res.status} ${await res.text().catch(() => '')}`.slice(0, 300));
     }
-    await sleep(2000 * 2 ** i);
+    // Per-minute limit: wait for the next minute.
+    await sleep(res.status === 429 ? 61000 : 2000 * 2 ** i);
   }
 }
 const withKey = (u) => (KEY ? `${u}&apikey=${KEY}` : u);
@@ -91,7 +92,7 @@ async function rawEnsemble(cellIds) {
   }
   // After a failed fetch, wait before hammering the free API again.
   const failedAt = existsSync(FAIL_MARK) ? Number(await readFile(FAIL_MARK, 'utf8')) : 0;
-  if (cached && Date.now() - failedAt < 45 * 60e3) {
+  if (cached && !process.env.FORCE_ENSEMBLE && Date.now() - failedAt < 45 * 60e3) {
     console.warn(`ensemble fetch failed ${Math.round((Date.now() - failedAt) / 60e3)} min ago; using cache from ${cached.fetchedAt}`);
     return cached;
   }
@@ -109,8 +110,12 @@ async function rawEnsemble(cellIds) {
 async function fetchRawEnsemble(cellIds) {
   const outlook = await fetchOutlook();
   const cells = {};
-  for (let b = 0; b < cellIds.length; b += 50) {
-    const batch = cellIds.slice(b, b + 50);
+  // Two ensembles (91 members) weigh heavily on the free API's per-minute limit:
+  // small batches, about a minute apart.
+  const BATCH = 20;
+  for (let b = 0; b < cellIds.length; b += BATCH) {
+    if (b > 0) await sleep(65000);
+    const batch = cellIds.slice(b, b + BATCH);
     const pts = batch.map(coarseCenter);
     const url = withKey(`${ENS_URL}?latitude=${pts.map((p) => p[0]).join(',')}&longitude=${pts.map((p) => p[1]).join(',')}` +
       `&hourly=precipitation&models=${MODELS}&past_days=3&forecast_days=4&timezone=GMT`);
@@ -121,7 +126,6 @@ async function fetchRawEnsemble(cellIds) {
       for (const [name, vals] of Object.entries(loc.hourly)) if (name.startsWith('precipitation')) series[name] = vals;
       cells[batch[k]] = { time: loc.hourly.time, series };
     });
-    await sleep(500);
   }
   const c = { fetchedAt: new Date().toISOString(), models: MODELS, cells, outlook };
   await mkdir('.cache', { recursive: true });
