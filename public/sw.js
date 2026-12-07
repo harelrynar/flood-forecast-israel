@@ -13,7 +13,8 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   // Network first for everything on our origin (data changes hourly), cache as fallback.
   e.respondWith(
-    fetch(e.request).then((res) => {
+    // Pages revalidate with the server so a new version shows up right after a deploy.
+    fetch(e.request, e.request.mode === 'navigate' ? { cache: 'no-cache' } : {}).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); }
       return res;
     }).catch(() => caches.match(e.request, { ignoreSearch: true })),

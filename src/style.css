@@ -205,3 +205,4 @@ body.has-banner { --top: 92px; }
 .official-box { background: #fff4e5; border: 1px solid #f0c98a; border-radius: 12px; padding: 8px 10px; margin: 8px 0; }
 .official-box ul { list-style: none; margin: 4px 0; padding: 0; }
 .official-box li { margin: 3px 0; }
+.notes ul { margin: 4px 0 8px; padding-inline-start: 18px; }

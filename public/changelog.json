@@ -1,5 +1,15 @@
 [
   {
+    "version": "2.0.4",
+    "date": "2026-12-07",
+    "he": [
+      "שום חלון לא נפתח לבד כשנכנסים לאפליקציה. \"מה חדש\" נמצא עכשיו בתוך חלון ⓘ"
+    ],
+    "en": [
+      "Nothing pops up on launch any more. \"What's new\" now lives inside the ⓘ screen"
+    ]
+  },
+  {
     "version": "2.0.3",
     "date": "2026-12-07",
     "he": [
