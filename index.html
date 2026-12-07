@@ -57,13 +57,19 @@
       <input id="slider" type="range" min="0" max="71" value="0" step="1" />
       <div id="risk-strip" class="risk-strip"></div>
     </div>
-    <label class="radar-toggle"><input id="radar" type="checkbox" checked /> <span class="ico">🌧</span><span class="lbl" data-i18n="radar"></span></label>
   </footer>
 
   <section id="card" class="card" hidden aria-live="polite"></section>
   <button id="btn-basemap" class="basemap-btn"></button>
+  <label class="radar-btn" id="radar-btn">
+    <input id="radar" type="checkbox" checked />
+    <span class="ico" aria-hidden="true">🌧</span>
+    <span class="lbl" data-i18n="radar"></span>
+    <span class="sub" id="radar-sub"></span>
+    <span class="state" aria-hidden="true"></span>
+  </label>
   <details class="legend" id="legend">
-    <summary data-i18n="legend"></summary>
+    <summary><span class="lg-ico" aria-hidden="true"></span><span class="lg-title" data-i18n="legend"></span><span class="lg-open" aria-hidden="true">▴</span><span class="lg-close" data-i18n-title="close" aria-hidden="true">✕</span></summary>
     <div class="row"><i class="sw soon2"></i><span data-i18n="soonRed"></span></div>
     <div class="row"><i class="sw rep"></i><span data-i18n="reportsTitle"></span></div>
     <hr />

@@ -47,11 +47,20 @@ body.has-banner { --top: 92px; }
 .risks[open] summary { margin-bottom: 6px; }
 .risks button { display: flex; gap: 6px; align-items: center; width: 100%; background: none; border: 0; padding: 4px 0; text-align: start; }
 .risks .none { color: var(--muted); }
-.legend summary { cursor: pointer; font-weight: 600; list-style: none; }
+.legend { position: absolute; left: 12px; bottom: calc(env(safe-area-inset-bottom) + 84px); z-index: 4; background: var(--panel); border: 1px solid var(--border); border-radius: 22px;
+  padding: 0; font-size: 12px; box-shadow: var(--shadow); backdrop-filter: blur(6px); max-width: calc(100vw - 100px); }
+.legend summary { cursor: pointer; font-weight: 700; font-size: 15px; list-style: none; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px;
+  user-select: none; -webkit-tap-highlight-color: transparent; }
 .legend summary::-webkit-details-marker { display: none; }
-.legend[open] summary { margin-bottom: 4px; }
-.legend { position: absolute; left: 10px; bottom: 96px; z-index: 3; background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
-  padding: 8px 10px; font-size: 12px; box-shadow: var(--shadow); backdrop-filter: blur(6px); }
+.legend .lg-ico { width: 18px; height: 18px; flex: none; border-radius: 4px; background:
+  linear-gradient(to bottom, var(--l3) 0 25%, var(--l2) 25% 50%, var(--l1) 50% 75%, var(--l0) 75%); }
+.legend .lg-open { color: var(--muted); font-size: 13px; }
+.legend .lg-close { display: none; margin-inline-start: auto; width: 32px; height: 32px; border-radius: 50%; background: var(--border); color: var(--fg);
+  align-items: center; justify-content: center; font-size: 15px; }
+.legend[open] { border-radius: 16px; padding: 0 12px 10px; }
+.legend[open] summary { padding: 0 2px; border-bottom: 1px solid var(--border); margin-bottom: 6px; }
+.legend[open] .lg-open { display: none; }
+.legend[open] .lg-close { display: inline-flex; }
 .legend .row { display: flex; gap: 8px; align-items: center; margin: 3px 0; }
 .legend hr { border: 0; border-top: 1px solid var(--border); margin: 6px 0; }
 .sw { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
@@ -69,7 +78,21 @@ body.has-banner { --top: 92px; }
 .risk-strip { display: flex; height: 5px; border-radius: 3px; overflow: hidden; }
 [dir=rtl] .risk-strip { flex-direction: row-reverse; }
 .risk-strip i { flex: 1; }
-.radar-toggle { font-size: 12px; display: flex; align-items: center; gap: 4px; flex: none; }
+.radar-btn { position: absolute; z-index: 4; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 158px); width: 64px; height: 64px; border-radius: 14px;
+  border: 2px solid #fff; box-shadow: var(--shadow); background: var(--panel); color: var(--muted); backdrop-filter: blur(6px); cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; line-height: 1.1; text-align: center;
+  user-select: none; -webkit-tap-highlight-color: transparent; transition: background .15s, color .15s; }
+.radar-btn input { position: absolute; opacity: 0; pointer-events: none; }
+.radar-btn .ico { font-size: 24px; filter: grayscale(1); opacity: .6; }
+.radar-btn .lbl { font-size: 11px; font-weight: 700; white-space: nowrap; }
+.radar-btn .sub { font-size: 10px; white-space: nowrap; opacity: .85; }
+.radar-btn .state { position: absolute; top: -6px; inset-inline-end: -6px; width: 18px; height: 18px; border-radius: 50%; border: 2px solid #fff;
+  background: #9aa7b3; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+.radar-btn:has(input:checked) { background: var(--accent); color: #fff; }
+.radar-btn:has(input:checked) .ico { filter: none; opacity: 1; }
+.radar-btn:has(input:checked) .state { background: #2fbf5b; }
+.radar-btn:has(input:focus-visible) { outline: 3px solid var(--l1); }
+.card:not([hidden]) ~ .radar-btn { display: none; }
 .conf-pill { font-size: 11px; border-radius: 8px; padding: 1px 7px; background: #e3e9ef; color: #23384b; }
 .conf-pill.c3 { background: #10375a; color: #fff; } .conf-pill.c2 { background: #9fc1de; color: #0b2338; }
 .card { position: absolute; z-index: 7; inset-inline: 0; bottom: calc(env(safe-area-inset-bottom) + 70px); height: 46vh; overflow: auto; overscroll-behavior: contain; background: var(--bg); border-radius: 18px 18px 0 0;
@@ -147,7 +170,7 @@ body.has-banner { --top: 92px; }
 .basemap-btn span { width: 100%; background: rgba(0,0,0,.55); color: #fff; font-size: 11px; font-weight: 600; padding: 2px 0; }
 .basemap-btn.to-sat { background-image: url('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/8/105/152.jpg'); }
 .basemap-btn.to-map { background: linear-gradient(135deg, #f2efe9 0 45%, #cfe3f3 45% 55%, #e8e4dc 55%); }
-.maplibregl-ctrl-bottom-right { bottom: 150px; }
+.maplibregl-ctrl-bottom-right { bottom: 230px; }
 .card:not([hidden]) ~ .basemap-btn { display: none; }
 
 .time-label .spacer { flex: 1; }
@@ -163,9 +186,7 @@ body.has-banner { --top: 92px; }
 .soon-when { font-weight: 700; color: #b3001e; font-size: 13px; }
 
 .refresh, .time-label strong, .conf-pill { white-space: nowrap; }
-.radar-toggle .ico { display: none; font-size: 18px; }
 @media (max-width: 640px) {
-  .radar-toggle .lbl { display: none; } .radar-toggle .ico { display: inline; }
   .time-label { flex-wrap: nowrap; gap: 6px; }
   .conf-pill { font-size: 10px; padding: 1px 5px; }
 }

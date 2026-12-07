@@ -1,5 +1,17 @@
 [
   {
+    "version": "2.0.3",
+    "date": "2026-12-07",
+    "he": [
+      "כפתור מכ\"ם גשם חדש ובולט מעל כפתור התצלום, עם מצב פועל/כבוי ברור ושעת המכ\"ם",
+      "מקרא בולט יותר: לחיצה פותחת, וכפתור ✕ (או נגיעה במפה) סוגר"
+    ],
+    "en": [
+      "New, prominent rain radar button above the satellite button, with a clear on/off state and the radar time",
+      "Clearer legend: tap to open, tap ✕ (or the map) to close"
+    ]
+  },
+  {
     "version": "2.0.2",
     "date": "2026-12-07",
     "he": [
