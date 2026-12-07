@@ -751,30 +751,16 @@ async function checkVersion() {
   try {
     const rel: Release[] = await fetch(`${BASE}changelog.json?t=${Date.now()}`, { cache: 'no-store' }).then((r) => r.json());
     const latest = rel[0];
+    // No pop-up: an outdated app only gets a dot on ⓘ, with the update button inside.
     renderVersion(latest?.version);
-    if (latest && latest.version !== APP_VERSION) {
-      showUpdate(t('newVersion').replace('{v}', latest.version), (getLang() === 'he' ? latest.he : latest.en), true);
-    }
+    renderNotes(rel.find((r) => r.version === APP_VERSION));
   } catch { /* offline */ }
 }
-function showUpdate(title: string, notes: string[], needsReload: boolean) {
-  const el = $('update');
-  el.innerHTML = `<div><strong>${title}</strong><ul>${notes.map((n) => `<li>${escapeHtml(n)}</li>`).join('')}</ul></div>
-    <div class="row">${needsReload ? `<button class="primary" id="upd-go">${t('updateNow')}</button>` : ''}<button class="secondary" id="upd-close">${needsReload ? t('later') : t('understood')}</button></div>`;
-  el.hidden = false;
-  $('upd-close').addEventListener('click', () => { el.hidden = true; setTimeout(maybeOfferInstall, 600); });
-  $('install').hidden = true;
-  if (needsReload) $('upd-go').addEventListener('click', () => { track('update-click'); doUpdate(); });
-}
-async function whatsNewAfterUpdate() {
-  const seen = localStorage.getItem('seenVersion');
-  localStorage.setItem('seenVersion', APP_VERSION);
-  if (!seen || seen === APP_VERSION) return;
-  try {
-    const rel: Release[] = await fetch(`${BASE}changelog.json`).then((r) => r.json());
-    const cur = rel.find((r) => r.version === APP_VERSION);
-    if (cur) showUpdate(t('whatsNew').replace('{v}', cur.version), getLang() === 'he' ? cur.he : cur.en, false);
-  } catch { /* ignore */ }
+/** "What's new" lives inside the ⓘ screen; nothing opens by itself on launch. */
+function renderNotes(cur?: Release) {
+  const el = $('notes');
+  el.hidden = !cur;
+  if (cur) el.innerHTML = `<strong>${t('whatsNew').replace('{v}', cur.version)}</strong><ul>${(getLang() === 'he' ? cur.he : cur.en).map((n) => `<li>${escapeHtml(n)}</li>`).join('')}</ul>`;
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
 setInterval(checkVersion, 30 * 60e3);
@@ -949,7 +935,6 @@ map.on('style.load', async () => {
 });
 initAnalytics();
 renderVersion();
-whatsNewAfterUpdate();
 checkVersion();
 if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register(`${BASE}sw.js`);
 // ---------- refresh ----------
