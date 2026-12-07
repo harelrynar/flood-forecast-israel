@@ -209,6 +209,7 @@ function addLayers() {
     if (rp) { select(rp.properties.sid as string, false); return; }
     const f = map.queryRenderedFeatures(e.point, { layers: ['streams-hit'] })[0] as MapGeoJSONFeature | undefined;
     if (f) { select(f.properties.sid as string); return; }
+    if (isMobile()) ($('legend') as HTMLDetailsElement).open = false;
     closeCards();
   });
   map.on('mouseenter', 'streams-hit', () => (map.getCanvas().style.cursor = 'pointer'));
@@ -253,8 +254,9 @@ function updateRain() {
     (map.getSource('rainfc') as GeoJSONSource).setData(rainData());
     map.setLayoutProperty('rainfc', 'visibility', on && !useRadar ? 'visible' : 'none');
   }
-  const label = document.querySelector('.radar-toggle .lbl')!;
-  label.textContent = useRadar && fc.radarTime ? `${t('radar')} ${fmtTime(new Date(radarTime || fc.radarTime), false)}` : t('rainForecast');
+  $('radar-btn').querySelector('.lbl')!.textContent = useRadar ? t('radar') : t('rainShort');
+  $('radar-sub').textContent = !on ? t('off') : useRadar && (radarTime || fc.radarTime) ? fmtTime(new Date(radarTime || fc.radarTime!), false) : t('forecastShort');
+  $('radar-btn').title = useRadar ? t('radar') : t('rainForecast');
 }
 
 function refresh() {
