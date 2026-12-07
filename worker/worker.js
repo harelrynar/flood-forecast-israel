@@ -5,6 +5,9 @@
 //          GET  /subscriptions          -> [{key, subscription, all, streams, lang}]
 //          POST /remove {keys: []}      -> drop expired subscriptions
 //          GET/PUT /state               -> alert de-duplication state
+// Cron (every 15 min, see wrangler.toml): asks GitHub to run the forecast update.
+// GitHub's own schedule trigger is best-effort and in practice ran only every
+// 4-12 hours, which left the map showing an old forecast.
 const ORIGINS = ['https://harelrynar.github.io', 'http://localhost:5173', 'http://localhost:4173'];
 
 const cors = (req) => {
@@ -23,7 +26,29 @@ async function keyFor(endpoint) {
 }
 const validSub = (s) => s && typeof s.endpoint === 'string' && s.endpoint.startsWith('https://') && s.keys?.p256dh && s.keys?.auth;
 
+/** Fire the "Update forecast and deploy" workflow through repository_dispatch.
+ *  Needs secret GH_TOKEN: a fine-grained token for this repo with Contents: read & write. */
+async function triggerUpdate(env) {
+  if (!env.GH_TOKEN) { console.warn('GH_TOKEN not set: skipping update trigger'); return; }
+  const repo = env.GH_REPO || 'harelrynar/flood-forecast-israel';
+  const res = await fetch(`https://api.github.com/repos/${repo}/dispatches`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${env.GH_TOKEN}`,
+      Accept: 'application/vnd.github+json',
+      'User-Agent': 'flood-forecast-cron',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ event_type: 'tick' }),
+  });
+  if (!res.ok) console.error(`dispatch failed: ${res.status} ${(await res.text()).slice(0, 200)}`);
+}
+
 export default {
+  async scheduled(_event, env, ctx) {
+    ctx.waitUntil(triggerUpdate(env));
+  },
+
   async fetch(req, env) {
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors(req) });
     const { pathname } = new URL(req.url);
