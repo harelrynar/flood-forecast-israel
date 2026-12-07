@@ -2,7 +2,12 @@ name: Update forecast and deploy
 
 on:
   schedule:
-    - cron: '7,22,37,52 * * * *'   # every 15 minutes (radar); ensemble is refetched every 3h
+    # Backup clock only: GitHub runs scheduled workflows best-effort and in practice
+    # every 4-12 hours. The real 15-minute clock is the Cloudflare Worker cron
+    # (worker/wrangler.toml), which sends the repository_dispatch below.
+    - cron: '7,22,37,52 * * * *'
+  repository_dispatch:
+    types: [tick]
   push:
     branches: [main]
   workflow_dispatch:

@@ -1,5 +1,17 @@
 [
   {
+    "version": "2.0.2",
+    "date": "2026-12-07",
+    "he": [
+      "חלון המידע (ⓘ) נפתח רק בלחיצה על האייקון",
+      "עדכון הנתונים כל 15 דקות באמת: פחות הודעות \"הנתונים לא עודכנו בזמן\""
+    ],
+    "en": [
+      "The info panel (ⓘ) opens only when you tap its icon",
+      "Data really refreshes every 15 minutes: far fewer \"data is late\" notices"
+    ]
+  },
+  {
     "version": "2.0.1",
     "date": "2026-12-06",
     "he": [

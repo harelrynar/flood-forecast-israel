@@ -49,6 +49,14 @@ npm test
    - משתנים (Variables): `PUSH_API` (כתובת ה-Worker) ו-`VAPID_PUBLIC_KEY`.
    - סודות (Secrets): `VAPID_PRIVATE_KEY` ו-`PUSH_ADMIN_TOKEN` (אותו ערך כמו `ADMIN_TOKEN`).
 
+## שעון העדכון (חד-פעמי, חשוב)
+הטריגר המתוזמן של GitHub Actions אינו אמין: בפועל הוא הריץ את העדכון רק כל 4-12 שעות במקום כל 15 דקות, ולכן הופיעה לעיתים קרובות ההודעה "הנתונים לא עודכנו בזמן". השעון האמיתי הוא Cron ב-Worker של Cloudflare (`worker/wrangler.toml`), ששולח כל 15 דקות `repository_dispatch` ל-GitHub.
+1. יוצרים ב-GitHub טוקן Fine-grained (Settings ← Developer settings ← Fine-grained tokens) רק למאגר הזה, עם הרשאת Contents: Read and write.
+2. `npx wrangler secret put GH_TOKEN` ומדביקים את הטוקן.
+3. `npx wrangler deploy` (מתוך `worker/`; צריך את ה-KV מסעיף התראות הפוש).
+
+אפשרות חלופית בלי Cloudflare: שירות כמו cron-job.org ששולח כל 15 דקות `POST https://api.github.com/repos/harelrynar/flood-forecast-israel/dispatches` עם הכותרת `Authorization: Bearer <GH_TOKEN>` והגוף `{"event_type":"tick"}`.
+
 ## פרסום גרסה חדשה
 מוסיפים רשומה בראש `public/changelog.json` עם מספר גרסה חדש ושורות "מה חדש" בעברית ובאנגלית. מי שהאפליקציה פתוחה אצלו יקבל הודעה "גרסה חדשה זמינה" עם כפתור עדכון, ואחרי העדכון יוצג לו "מה חדש".
 

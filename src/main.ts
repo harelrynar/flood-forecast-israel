@@ -949,10 +949,6 @@ initAnalytics();
 renderVersion();
 whatsNewAfterUpdate();
 checkVersion();
-if (!localStorage.getItem('disclaimerSeen')) {
-  ($('dlg-info') as HTMLDialogElement).showModal();
-  localStorage.setItem('disclaimerSeen', '1');
-}
 if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register(`${BASE}sw.js`);
 // ---------- refresh ----------
 async function reloadAll(force: boolean) {

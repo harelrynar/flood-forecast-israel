@@ -6,3 +6,8 @@ compatibility_date = "2026-11-01"
 [[kv_namespaces]]
 binding = "SUBS"
 id = "REPLACE_WITH_KV_ID"
+
+# Reliable 15-minute clock for the forecast update (GitHub's own cron is often hours late).
+# Needs: npx wrangler secret put GH_TOKEN
+[triggers]
+crons = ["*/15 * * * *"]
