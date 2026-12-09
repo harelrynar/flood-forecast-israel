@@ -1,17 +1,17 @@
 {
- "updated": "2026-12-08T06:19:30.868Z",
+ "updated": "2026-12-09T03:58:36.741Z",
  "season": "2026-11-01",
  "summary": {
-  "reports": 1,
+  "reports": 2,
   "hit": 0,
-  "partial": 1,
+  "partial": 2,
   "miss": 0,
   "unknown": 0,
   "falseAlarms": 92,
   "zones": {
    "mediterranean": {
     "hit": 0,
-    "partial": 1,
+    "partial": 2,
     "miss": 0,
     "unknown": 0,
     "falseAlarms": 86
@@ -47,6 +47,17 @@
    "source": "C14",
    "predicted": 1,
    "issued": "2026-12-05T21:52:22.007Z",
+   "outcome": "partial"
+  },
+  {
+   "day": "2026-12-08",
+   "name": "נחל שורק",
+   "time": "2026-12-08T11:40:46.000Z",
+   "title": "פצוע קל בהתהפכות רכב שטח בנחל שורק: הנהג שנלכד מתחתיו חולץ",
+   "link": "https://news.google.com/rss/articles/CBMiTkFVX3lxTE1YaDZDYW1RRGM0NjlDSDc5TVctaGRudEI2bk1RN29DdlFNNXhxb255azhZRjdVamlLWlFkR3B3WjhwTHVYZUZEd3phSEhyZw?oc=5",
+   "source": "C14",
+   "predicted": 1,
+   "issued": "2026-12-06T17:56:30.944Z",
    "outcome": "partial"
   }
  ],
