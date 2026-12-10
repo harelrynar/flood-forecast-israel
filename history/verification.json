@@ -1,39 +1,44 @@
 {
- "updated": "2026-12-09T03:58:36.741Z",
+ "updated": "2026-12-10T07:59:44.459Z",
  "season": "2026-11-01",
  "summary": {
-  "reports": 2,
+  "reports": 3,
   "hit": 0,
-  "partial": 2,
+  "partial": 3,
   "miss": 0,
   "unknown": 0,
-  "falseAlarms": 92,
+  "falseAlarms": 101,
   "zones": {
    "mediterranean": {
     "hit": 0,
-    "partial": 2,
+    "partial": 3,
     "miss": 0,
     "unknown": 0,
-    "falseAlarms": 86
+    "falseAlarms": 87
    },
    "semiarid": {
     "hit": 0,
     "partial": 0,
     "miss": 0,
     "unknown": 0,
-    "falseAlarms": 6
+    "falseAlarms": 14
    }
   },
   "suggestions": [
    {
     "zone": "mediterranean",
+    "action": "lower-thresholds",
+    "why": "3 of 3 reported floods were not forecast as moderate+"
+   },
+   {
+    "zone": "mediterranean",
     "action": "raise-thresholds",
-    "why": "86 moderate+ forecasts without a report vs 0 hits"
+    "why": "87 moderate+ forecasts without a report vs 0 hits"
    },
    {
     "zone": "semiarid",
     "action": "raise-thresholds",
-    "why": "6 moderate+ forecasts without a report vs 0 hits"
+    "why": "14 moderate+ forecasts without a report vs 0 hits"
    }
   ]
  },
@@ -58,6 +63,17 @@
    "source": "C14",
    "predicted": 1,
    "issued": "2026-12-06T17:56:30.944Z",
+   "outcome": "partial"
+  },
+  {
+   "day": "2026-12-09",
+   "name": "נחל שורק",
+   "time": "2026-12-09T07:49:10.000Z",
+   "title": "דרמה בנחל שורק: שני ילדים ושני מבוגרים נסחפו בזרם לאחר שהתהפכו עם טרקטורון",
+   "link": "https://news.google.com/rss/articles/CBMi6gRBVV95cUxNOE1FWmV3WHJfTTNSNHBiUTFPRzBOYzVLZGxHRmhxSFdZeG5ybHN3eGRNVFpnNW4wZDh6YXZpMTV6N1NSMVdWOWZLd1c4VFd3b0hmRlpIU3dpaElkaXlPX1RsUm5JM1Jxa3p1T3NvWF91RXNDcVVZMnNFaktYV291TWlPTEFzUmZTU0MwLVNSZ1UyWjMyNEI4U3FkYnltOWhPLWIzQmNGNVlFQkVRbmhUbU9vS2swd2JIRGNOR0Q5OGx1QWxGMkNOc0FNVHJqTTE3bktDZUZ3ZWlVREpfTjFNWlhMRnJKQ3REcmJmLU0xVy1wa2pVN1YzdzVWSGRNSkhRTHBDTkFJR3JlUUhrWmhjZGNDT3d0cnZPNVBYMlBVLTJiX0dhdFZ4WXMtQ2FjTDZPOENQcmxuRm5vU3hNS2hDcGlLQThyWUNfOFA4d1V2VGpUZTdhNTJrdzJnQ2t6Mm9fWVI4STJEbFJMVVM5RjZhSFNidW9lNWprRFUtOFdVWndoUDk5TkltbW5HMVA2VTI2cVEyczNGUkdpQ0t6aEFEUVBvM1RGRFVkNGt2a3RveXNTNHRMVHpFTVlNMWF5T1phTGN4LXctR0lKOGtUOEtlT2pvMU93NEFrcUVMemZBdW1nZXo0LVU2WnZjQUdjRkUxXzBfQ0ZITF9GbXRTVm9HbGdPSjE0SFRyeVVidmFCQzJOaEJ6NUliS1FSZVVlZGo3QVpKV01ObzNNZGZrc245M3JfOUVPRlhSZk5UNjRXdzQwYUY3YTkxQTAtbVM5SHNXM2hFU3B1QXJ1U2FsbDFqdGMzeTZMZkFHNXc?oc=5",
+   "source": "יישובניק נט",
+   "predicted": 1,
+   "issued": "2026-12-08T06:15:45.424Z",
    "outcome": "partial"
   }
  ],
@@ -156,6 +172,17 @@
    "נחל גדורה",
    "נחל אונו",
    "ואדי אל-ח'רובה"
+  ],
+  "2026-12-08": [
+   "נחל האלה",
+   "נחל שקמה",
+   "נחל לכיש",
+   "נחל גוברין",
+   "נחל אדוריים",
+   "נחל ברקאי",
+   "נחל יואב",
+   "נחל ברור",
+   "נחל עובד"
   ]
  }
 }
