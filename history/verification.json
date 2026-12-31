@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-30T00:00:25.739Z",
+ "updated": "2026-12-31T00:14:13.471Z",
  "season": "2026-11-01",
  "summary": {
   "reports": 5,
@@ -7,28 +7,28 @@
   "partial": 4,
   "miss": 1,
   "unknown": 0,
-  "falseAlarms": 101,
+  "falseAlarms": 106,
   "zones": {
    "mediterranean": {
     "hit": 0,
     "partial": 3,
     "miss": 1,
     "unknown": 0,
-    "falseAlarms": 87
+    "falseAlarms": 89
    },
    "arid": {
     "hit": 0,
     "partial": 1,
     "miss": 0,
     "unknown": 0,
-    "falseAlarms": 0
+    "falseAlarms": 1
    },
    "semiarid": {
     "hit": 0,
     "partial": 0,
     "miss": 0,
     "unknown": 0,
-    "falseAlarms": 14
+    "falseAlarms": 16
    }
   },
   "suggestions": [
@@ -40,12 +40,12 @@
    {
     "zone": "mediterranean",
     "action": "raise-thresholds",
-    "why": "87 moderate+ forecasts without a report vs 0 hits"
+    "why": "89 moderate+ forecasts without a report vs 0 hits"
    },
    {
     "zone": "semiarid",
     "action": "raise-thresholds",
-    "why": "14 moderate+ forecasts without a report vs 0 hits"
+    "why": "16 moderate+ forecasts without a report vs 0 hits"
    }
   ]
  },
@@ -231,6 +231,13 @@
   "2026-12-25": [],
   "2026-12-26": [],
   "2026-12-27": [],
-  "2026-12-28": []
+  "2026-12-28": [],
+  "2026-12-29": [
+   "נחל שורק",
+   "נחל שקמה",
+   "נחל לכיש",
+   "נחל אבטח",
+   "נחל אלה"
+  ]
  }
 }
