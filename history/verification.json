@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-31T00:14:13.471Z",
+ "updated": "2026-12-31T23:57:08.981Z",
  "season": "2026-11-01",
  "summary": {
   "reports": 5,
@@ -7,14 +7,14 @@
   "partial": 4,
   "miss": 1,
   "unknown": 0,
-  "falseAlarms": 106,
+  "falseAlarms": 107,
   "zones": {
    "mediterranean": {
     "hit": 0,
     "partial": 3,
     "miss": 1,
     "unknown": 0,
-    "falseAlarms": 89
+    "falseAlarms": 90
    },
    "arid": {
     "hit": 0,
@@ -40,7 +40,7 @@
    {
     "zone": "mediterranean",
     "action": "raise-thresholds",
-    "why": "89 moderate+ forecasts without a report vs 0 hits"
+    "why": "90 moderate+ forecasts without a report vs 0 hits"
    },
    {
     "zone": "semiarid",
@@ -238,6 +238,9 @@
    "נחל לכיש",
    "נחל אבטח",
    "נחל אלה"
+  ],
+  "2026-12-30": [
+   "נחל אבטח"
   ]
  }
 }
