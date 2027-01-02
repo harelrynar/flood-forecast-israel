@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-31T23:57:08.981Z",
+ "updated": "2027-01-02T00:24:00.077Z",
  "season": "2026-11-01",
  "summary": {
   "reports": 5,
@@ -7,14 +7,21 @@
   "partial": 4,
   "miss": 1,
   "unknown": 0,
-  "falseAlarms": 107,
+  "falseAlarms": 105,
   "zones": {
-   "mediterranean": {
+   "semiarid": {
     "hit": 0,
     "partial": 3,
+    "miss": 0,
+    "unknown": 0,
+    "falseAlarms": 30
+   },
+   "mediterranean": {
+    "hit": 0,
+    "partial": 0,
     "miss": 1,
     "unknown": 0,
-    "falseAlarms": 90
+    "falseAlarms": 74
    },
    "arid": {
     "hit": 0,
@@ -22,30 +29,23 @@
     "miss": 0,
     "unknown": 0,
     "falseAlarms": 1
-   },
-   "semiarid": {
-    "hit": 0,
-    "partial": 0,
-    "miss": 0,
-    "unknown": 0,
-    "falseAlarms": 16
    }
   },
   "suggestions": [
    {
-    "zone": "mediterranean",
+    "zone": "semiarid",
     "action": "lower-thresholds",
-    "why": "4 of 4 reported floods were not forecast as moderate+"
-   },
-   {
-    "zone": "mediterranean",
-    "action": "raise-thresholds",
-    "why": "90 moderate+ forecasts without a report vs 0 hits"
+    "why": "3 of 3 reported floods were not forecast as moderate+"
    },
    {
     "zone": "semiarid",
     "action": "raise-thresholds",
-    "why": "16 moderate+ forecasts without a report vs 0 hits"
+    "why": "30 moderate+ forecasts without a report vs 0 hits"
+   },
+   {
+    "zone": "mediterranean",
+    "action": "raise-thresholds",
+    "why": "74 moderate+ forecasts without a report vs 0 hits"
    }
   ]
  },
@@ -126,7 +126,6 @@
    "נחל קנה",
    "נחל יפתחאל",
    "נחל חילזון",
-   "נחל בית עריף",
    "נחל ירקון",
    "נחל משושים",
    "ואדי א-דילב",
@@ -199,7 +198,6 @@
    "נחל חזורי",
    "נחל לוטם",
    "נחל גדורה",
-   "נחל אונו",
    "ואדי אל-ח'רובה"
   ],
   "2026-12-08": [
@@ -241,6 +239,7 @@
   ],
   "2026-12-30": [
    "נחל אבטח"
-  ]
+  ],
+  "2026-12-31": []
  }
 }
